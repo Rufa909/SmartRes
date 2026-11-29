@@ -72,7 +72,7 @@ export function MenuChatbot({ cartItemIds, onAdd }: { cartItemIds: number[]; onA
           {lines.map((line) => <div key={line.id} className={`flex ${line.role === "user" ? "justify-end" : "justify-start"}`}>
             <div className={`max-w-[90%] rounded-2xl px-3.5 py-3 ${line.role === "user" ? "rounded-br-md bg-coral text-white" : "rounded-bl-md border border-slate-200 bg-white text-slate-800"}`}>
               <p className="whitespace-pre-wrap text-sm leading-5">{line.text}</p>
-              {line.role === "assistant" && line.provider && <p className="mt-1 text-[10px] text-slate-400">{line.provider === "gemini" ? "Gemini" : "Chế độ dự phòng"}</p>}
+              {line.role === "assistant" && line.provider && <p className="mt-1 text-[10px] text-slate-400">{line.provider === "gemini" ? "Gemini" : "Theo quy tắc"}</p>}
               {line.suggestions?.map((suggestion) => <article key={suggestion.id} className="mt-3 rounded-xl border border-slate-200 bg-white p-3 text-slate-900">
                 <div className="flex items-start justify-between gap-2"><div><p className="text-sm font-black">{suggestion.name}</p><p className="mt-0.5 text-[11px] text-slate-500">{suggestion.reason}</p></div><span className="shrink-0 text-xs font-black text-coral">{money(suggestion.price)}</span></div>
                 {suggestion.description && <p className="mt-2 line-clamp-2 text-xs leading-4 text-slate-500">{suggestion.description}</p>}

@@ -33,6 +33,7 @@ class ChatbotMenuItem(BaseModel):
     name: str
     description: str | None = None
     category: str
+    price: float | None = Field(default=None, ge=0, allow_inf_nan=False)
 
 
 class ChatbotRecommendRequest(BaseModel):

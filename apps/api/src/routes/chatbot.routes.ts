@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { z } from "zod";
 import type { MenuRepository } from "../repositories/menu.repository.js";
-import { replyToMenuQuestion } from "../services/chatbot.service.js";
+import { answerFromMenu, replyToMenuQuestion } from "../services/chatbot.service.js";
 
 const messageSchema = z.object({
   message: z.string().trim().min(1).max(400),
@@ -9,13 +9,18 @@ const messageSchema = z.object({
   partySize: z.number().int().min(1).max(99).optional(),
 });
 
-export function createChatbotRouter(menuRepository: MenuRepository, aiServiceUrl: string) {
+export function createChatbotRouter(menuRepository: Pick<MenuRepository, "findAvailableMenu">, aiServiceUrl: string) {
   const router = Router();
   router.post("/message", async (req, res, next) => {
     try {
       const input = messageSchema.parse(req.body);
       const menu = await menuRepository.findAvailableMenu();
       const menuItems = menu as Parameters<typeof replyToMenuQuestion>[1];
+      const localAnswer = answerFromMenu(input.message, menuItems, input.cartItemIds);
+      if (localAnswer) {
+        res.json({ ...localAnswer, provider: "rule-based" });
+        return;
+      }
       const fallback = () => replyToMenuQuestion(input.message, menuItems, input.cartItemIds, input.partySize);
       try {
         const controller = new AbortController();
@@ -30,7 +35,9 @@ export function createChatbotRouter(menuRepository: MenuRepository, aiServiceUrl
               message: input.message,
               cart_item_ids: input.cartItemIds,
               party_size: input.partySize,
-              menu: menuItems.map(({ id, name, description, category }) => ({ id, name, description, category })),
+              menu: menuItems.map(({ id, name, description, category, price }) => ({
+                id, name, description, category, price: Number(price),
+              })),
             }),
           });
         } finally {

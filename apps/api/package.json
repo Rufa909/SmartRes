@@ -18,6 +18,7 @@
     "dev:staff": "tsx watch src/staff-server.ts",
     "dev:customer": "tsx watch src/server.ts",
     "test:staff": "tsx --test scripts/staff.integration.test.ts",
+    "test:chatbot": "tsx --test scripts/chatbot.integration.test.ts",
     "test:customer-security": "tsx --test scripts/customer-security.integration.test.ts",
     "test:menu": "tsx --test scripts/menu-management.integration.test.ts",
     "test:overview": "tsx --test scripts/management-overview.integration.test.ts",

@@ -7,7 +7,7 @@ dependencies = [
   "fastapi>=0.115.0",
   "uvicorn[standard]>=0.32.0",
   "pydantic>=2.10.0",
-  "google-genai>=1.0.0",
+  "google-genai>=3.3.0",
   "python-dotenv>=1.0.0"
 ]
 
@@ -16,4 +16,10 @@ dev = ["pytest>=8.3.0", "ruff>=0.8.0"]
 
 [tool.uvicorn]
 factory = false
+
+[tool.setuptools.packages.find]
+include = ["app*", "training*"]
+
+[tool.setuptools.package-data]
+training = ["chatbot-cases.json"]
 

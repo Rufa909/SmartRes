@@ -233,7 +233,7 @@ class _StaffMenuChatbotState extends State<StaffMenuChatbot> {
                               child: Text(
                                 message['provider'] == 'gemini'
                                     ? 'Gemini'
-                                    : 'Chế độ dự phòng',
+                                    : 'Theo quy tắc',
                                 style: const TextStyle(
                                   color: Colors.grey,
                                   fontSize: 10,
