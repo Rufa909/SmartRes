@@ -23,6 +23,12 @@ export async function ensureInvoiceStorage(db: Pool) {
   }
   const schema = await readFile(new URL('../../../database/cashier-schema.sql', import.meta.url), 'utf8');
   for (const statement of schema.split(';').filter(s=>s.trim())) await db.query(statement);
+  const [paymentOwner] = await db.query<RowDataPacket[]>("SHOW COLUMNS FROM sepay_payment_intents LIKE 'customer_session_id'");
+  if (!paymentOwner.length) {
+    await db.query('ALTER TABLE sepay_payment_intents ADD COLUMN customer_session_id CHAR(36) NULL').catch((error: {code?:string}) => {
+      if (error.code !== 'ER_DUP_FIELDNAME') throw error;
+    });
+  }
   await ensurePromotionStorage(db);
   await ensureDiscountCodeStorage(db);
   // Restore receipts paid before persistent invoice history was introduced.

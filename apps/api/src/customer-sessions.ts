@@ -6,6 +6,9 @@ export class CustomerAccessError extends Error {
   constructor(public status: number, message: string) { super(message); }
 }
 
+// UUID columns in upgraded databases can have different collations.
+export const orderDiningSessionMatch = 's.table_id=o.table_id AND s.id=CAST(o.dining_session_id AS BINARY)';
+
 export async function ensureCustomerSessions(db: Pool) {
   const schema = await readFile(new URL('../../../database/customer-sessions.sql', import.meta.url), 'utf8');
   for (const sql of schema.split(';').filter(s => s.trim())) await db.query(sql);

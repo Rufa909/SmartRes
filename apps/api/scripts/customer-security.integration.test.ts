@@ -10,7 +10,9 @@ import {createApp} from '../src/app.js';
 import {createToken,hashPassword} from '../src/auth.js';
 import {ensureInvoiceStorage} from '../src/invoice-storage.js';
 import {ensureCustomerSessions,hashCustomerToken} from '../src/customer-sessions.js';
+import {ensureCustomerSupportStorage} from '../src/customer-support.js';
 import {ensureMenuStorage} from '../src/menu-storage.js';
+import {sepayConfig} from '../src/sepay.js';
 
 test('Quét QR tự cấp phiên: bàn trống, sai bàn, hết hạn, thanh toán và mở lượt mới',async()=>{
   const config={host:process.env.MYSQL_HOST,port:Number(process.env.MYSQL_PORT||3306),user:process.env.MYSQL_USER,password:process.env.MYSQL_PASSWORD};
@@ -30,6 +32,9 @@ test('Quét QR tự cấp phiên: bàn trống, sai bàn, hết hạn, thanh to�
     await ensureMenuStorage(db);
     await ensureCustomerSessions(db);
     await ensureCustomerSessions(db); // migration chạy lại không mất dữ liệu
+    await ensureCustomerSupportStorage(db);
+    await db.query('ALTER TABLE customer_service_requests DROP COLUMN payment_order_id');
+    await Promise.all([ensureCustomerSupportStorage(db),ensureCustomerSupportStorage(db)]);
     await db.query("INSERT INTO restaurant_tables(id,code,name,area) VALUES(1,'A01','A01','Test'),(2,'A02','A02','Test')");
     await db.query("INSERT INTO categories(id,name) VALUES(1,'Test')");
     await db.query("INSERT INTO menu_items(id,category_id,name,price) VALUES(1,1,'Cơm',45000)");
@@ -39,7 +44,8 @@ test('Quét QR tự cấp phiên: bàn trống, sai bàn, hết hạn, thanh to�
       return `http://127.0.0.1:${(server.address() as {port:number}).port}`;
     }
     const staff=await start(createStaffApp(db));
-    let customer=await start(createApp(db).app);
+    const payments=sepayConfig('smartres-security-test-only-webhook-secret','0000000001','MBBank')!;
+    let customer=await start(createApp(db,payments).app);
     const userToken=createToken({id:1,username:'staff-test',displayName:'Staff test',role:'staff'});
     const kitchenToken=createToken({id:2,username:'kitchen-test',displayName:'Kitchen test',role:'kitchen'});
     async function request(base:string,path:string,body?:unknown,token?:string,method?:string) {
@@ -66,7 +72,7 @@ test('Quét QR tự cấp phiên: bàn trống, sai bàn, hết hạn, thanh to�
     const otherToken=(await (await join('A02')).json()).token;
     assert.equal((await order(token,{...orderBody,tableCode:'A02'})).status,401);
     assert.equal((await request(customer,'/api/orders/1/status',{status:'cancelled'},token,'PATCH')).status,404);
-    assert.equal((await request(customer,'/api/payments/sepay/webhook',{referenceCode:'SR-test'},token)).status,404);
+    assert.equal((await request(customer,'/api/payments/sepay/webhook',{referenceCode:'SR-test'},token)).status,401);
     assert.equal((await order(token,{...orderBody,items:[{menuItemId:1,quantity:100}]})).status,400);
     const firstOrder=await order(token);
     assert.equal(firstOrder.status,201);
@@ -84,10 +90,36 @@ test('Quét QR tự cấp phiên: bàn trống, sai bàn, hết hạn, thanh to�
     // Hai khách quét cùng QR, mỗi điện thoại nhận token riêng của cùng lượt.
     const nextToken=(await (await join()).json()).token;
     assert.notEqual(nextToken,token);
-    assert.equal((await request(customer,`/api/orders/${firstCode}/request-payment`,{},nextToken)).status,200);
+    const requestCash=(token:string)=>request(customer,`/api/orders/${firstCode}/request-payment`,{},token);
+    const myOrders=(tableCode:string,token:string)=>request(customer,`/api/orders/mine/${tableCode}`,undefined,token);
+    const staffSnapshot=async()=>await (await request(staff,'/api/staff/snapshot',undefined,userToken)).json() as {
+      supportRequests:Array<{id:number;tableCode:string;cashPayment:boolean}>;
+    };
+    assert.equal((await (await myOrders('A01',nextToken)).json()).cashPaymentRequested,false);
+    assert.equal((await requestCash(otherToken)).status,401);
+    assert.deepEqual((await staffSnapshot()).supportRequests,[]);
+    const assistance=await request(customer,'/api/customer-support/A01/request',{},token);
+    assert.equal(assistance.status,201);
+    const {requestId:assistanceId}=await assistance.json() as {requestId:number};
+    const cashResponses=await Promise.all([requestCash(token),requestCash(nextToken)]);
+    for(const response of cashResponses) {
+      assert.equal(response.status,200);
+      assert.deepEqual(await response.json(),{ok:true});
+    }
+    const pending=(await staffSnapshot()).supportRequests;
+    assert.equal(pending.length,2);
+    assert.deepEqual(pending.map(r=>r.tableCode),['A01','A01']);
+    assert.deepEqual(pending.map(r=>r.cashPayment),[false,true]);
+    assert.equal(pending[0].id,assistanceId);
+    assert.notEqual(pending[1].id,assistanceId);
+    assert.equal((await staffPost(`support-requests/${assistanceId}/acknowledge`)).status,200);
+    const cashSnapshot=await (await myOrders('A01',nextToken)).json();
+    assert.equal(cashSnapshot.tableStatus,'waiting_payment');
+    assert.equal(cashSnapshot.cashPaymentRequested,true);
     assert.equal((await order(nextToken)).status,400); // chờ thanh toán không nhận thêm món
     await db.query("UPDATE order_items SET status='served',served_at=NOW()");
     assert.equal((await staffPost('tables/1/pay',{paymentMethod:'cash'})).status,200);
+    assert.deepEqual((await staffSnapshot()).supportRequests,[]);
     assert.equal((await request(customer,'/api/customer-sessions/check/A01',undefined,nextToken)).status,401);
     // Quét lại sau thanh toán tự mở lượt mới, nhưng không khôi phục token cũ.
     const thirdToken=(await (await join()).json()).token;
@@ -113,6 +145,10 @@ test('Quét QR tự cấp phiên: bàn trống, sai bàn, hết hạn, thanh to�
     assert.equal(Number(unpaid[0].total),0);
     const [tables]=await db.query<RowDataPacket[]>('SELECT status FROM restaurant_tables WHERE id=2');
     assert.equal(tables[0].status,'dining');
+    assert.equal((await request(customer,'/api/customer-payments/A02/sepay',{},otherToken)).status,200);
+    const sepaySnapshot=await (await myOrders('A02',otherToken)).json();
+    assert.equal(sepaySnapshot.tableStatus,'waiting_payment');
+    assert.equal(sepaySnapshot.cashPaymentRequested,false);
   } finally {
     for(const server of servers) await new Promise<void>(resolve=>server.close(()=>resolve()));
     await db.end();

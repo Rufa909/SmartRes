@@ -4,6 +4,7 @@ import type { OrderService } from "../services/order.service.js";
 
 const createOrderSchema = z.object({
   tableCode: z.string().trim().min(1).max(32),
+  requestId: z.string().uuid().optional(),
   customerNote: z.string().trim().max(1000).optional(),
   items: z.array(
     z.object({

@@ -22,14 +22,20 @@ class _CashierPageState extends State<CashierPage> {
   late final StaffApi api;
   List<Map<String, dynamic>> tables = [];
   Timer? timer;
-  bool loading = true, fetching = false;
+  bool loading = true;
+  Future<void>? loadingTables;
   String? error;
   String area = 'Tất cả', query = '';
   final paymentAlert = ReadyAlert();
+  ScaffoldFeatureController<SnackBar, SnackBarClosedReason>? paymentNotice;
+  Set<String> notifiedRequests = {};
+  ({String key, int tableId, ValueNotifier<bool> closed})? openInvoice;
   String requestKey(Map<String, dynamic> table) =>
       '${table['tableId']}:${table['openedAt']}';
   List<Map<String, dynamic>> get paymentRequests =>
-      tables.where((t) => t['status'] == 'waiting_payment').toList();
+      tables.where((t) =>
+        t['status'] == 'waiting_payment' && t['hasInvoice'] == true &&
+        t['paymentRequested'] != false).toList();
 
   @override
   void initState() {
@@ -48,9 +54,10 @@ class _CashierPageState extends State<CashierPage> {
     super.dispose();
   }
 
-  Future<void> load() async {
-    if (fetching) return;
-    fetching = true;
+  Future<void> load() =>
+      loadingTables ??= fetchTables().whenComplete(() => loadingTables = null);
+
+  Future<void> fetchTables() async {
     try {
       final data = await api.cashierTables();
       if (!mounted) return;
@@ -62,12 +69,23 @@ class _CashierPageState extends State<CashierPage> {
         error = null;
         loading = false;
       });
+      if (openInvoice case final viewing?) {
+        final stillOpen = tables.any((t) =>
+          t['tableId'] == viewing.tableId &&
+          requestKey(t) == viewing.key &&
+          t['status'] != 'available' &&
+          t['hasInvoice'] == true);
+        if (!stillOpen) viewing.closed.value = true;
+      }
+      final currentRequests = paymentRequests.map(requestKey).toSet();
+      if (!currentRequests.containsAll(notifiedRequests)) hidePaymentNotice();
       final incoming = paymentRequests
           .where((t) => !previousRequests.contains(requestKey(t)))
           .toList();
       if (incoming.isNotEmpty) unawaited(paymentAlert.play());
       if (wasLoaded && incoming.isNotEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(
+        hidePaymentNotice();
+        final notice = ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
               'Bàn ${incoming.map((t) => t['tableCode']).join(', ')} yêu cầu thanh toán.',
@@ -78,6 +96,14 @@ class _CashierPageState extends State<CashierPage> {
             ),
           ),
         );
+        paymentNotice = notice;
+        notifiedRequests = incoming.map(requestKey).toSet();
+        unawaited(notice.closed.then((_) {
+          if (identical(paymentNotice, notice)) {
+            paymentNotice = null;
+            notifiedRequests = {};
+          }
+        }));
       }
     } catch (e) {
       if (mounted) {
@@ -86,13 +112,20 @@ class _CashierPageState extends State<CashierPage> {
           loading = false;
         });
       }
-    } finally {
-      fetching = false;
     }
   }
 
-  Future<void> showPaymentRequests() async {
+  void hidePaymentNotice() {
+    if (paymentNotice == null) return;
+    paymentNotice = null;
+    notifiedRequests = {};
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
+  }
+
+  Future<void> showPaymentRequests() async {
+    hidePaymentNotice();
+    await load();
+    if (!mounted) return;
     final requests = paymentRequests;
     if (requests.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -104,7 +137,7 @@ class _CashierPageState extends State<CashierPage> {
       await openTable(requests.single);
       return;
     }
-    final selected = await showModalBottomSheet<int>(
+    final selected = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
@@ -128,30 +161,47 @@ class _CashierPageState extends State<CashierPage> {
                 subtitle: Text('${table['area']} · ${table['guests']} khách'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () =>
-                    Navigator.pop(sheetContext, table['tableId'] as int),
+                    Navigator.pop(sheetContext, requestKey(table)),
               ),
           ],
         ),
       ),
     );
     if (!mounted || selected == null) return;
-    final current = paymentRequests.where((t) => t['tableId'] == selected);
-    if (current.isNotEmpty) await openTable(current.first);
+    await load();
+    if (!mounted) return;
+    final current = paymentRequests.where((t) => requestKey(t) == selected);
+    if (current.isNotEmpty) {
+      await openTable(current.first);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Bàn này đã hết yêu cầu thanh toán.'),
+      ));
+    }
   }
 
   Future<void> openTable(Map<String, dynamic> table) async {
     if (table['hasInvoice'] == true && table['status'] != 'available') {
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => InvoiceDialog(
-          api: api,
-          tableId: table['tableId'] as int,
-          tableInfo: table,
-          onUpdated: load,
-          onPaid: (_) => load(),
-        ),
-      );
+      final tableId = table['tableId'] as int;
+      final closed = ValueNotifier(false);
+      openInvoice = (key: requestKey(table), tableId: tableId, closed: closed);
+      try {
+        await showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => InvoiceDialog(
+            api: api,
+            tableId: tableId,
+            tableInfo: table,
+            closedExternally: closed,
+            onUpdated: load,
+            onPaid: (_) => load(),
+          ),
+        );
+      } finally {
+        openInvoice = null;
+        closed.dispose();
+      }
     } else {
       await showDialog<void>(
         context: context,
@@ -171,7 +221,7 @@ class _CashierPageState extends State<CashierPage> {
               Text(
                 table['status'] == 'available'
                     ? 'Bàn đang trống, chưa có hóa đơn thanh toán.'
-                    : 'Bàn chưa có món gọi, chưa có hóa đơn thanh toán.',
+                    : 'Bàn hiện không có hóa đơn cần thanh toán.',
               ),
             ],
           ),

@@ -170,6 +170,9 @@ class StaffApi {
   );
   Future<Map<String, dynamic>> tableDetails(int tableId) =>
       request('tables/$tableId/details');
+  Future<void> finishVisit(int tableId) async {
+    await request('tables/$tableId/finish-visit', {});
+  }
   Future<Map<String, dynamic>> managedDiscountCodes() =>
       request('management/discounts');
   Future<Map<String, dynamic>> saveDiscountCode(
@@ -252,6 +255,20 @@ class StaffApi {
     'version': ?version,
     'confirmUnserved': confirmUnserved,
   });
+
+  Future<Map<String, dynamic>> createSepayPayment(
+    int tableId,
+    String version, {
+    required bool confirmUnserved,
+  }) async =>
+      (await request('tables/$tableId/sepay', {
+            'version': version,
+            'confirmUnserved': confirmUnserved,
+          }))['payment']
+          as Map<String, dynamic>;
+
+  Future<Map<String, dynamic>> sepayStatus(int tableId, String code) =>
+      request('tables/$tableId/sepay/$code');
 
   Future<void> seat(int tableId, int guests) async {
     await request('tables/$tableId/seat', {'guests': guests});

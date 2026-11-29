@@ -18,10 +18,11 @@ import {
   UtensilsCrossed,
   X
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CustomerAccess } from './customer-access';
 import { MenuChatbot } from './menu-chatbot';
 import { CustomerOrdersDialog } from './customer-orders-dialog';
+import { CustomerPaymentPanel, useCustomerPayment } from './customer-payment';
 
 type MenuItem = {
   id: number;
@@ -105,6 +106,15 @@ function formatPrice(value: number) {
   return `${new Intl.NumberFormat("vi-VN").format(value)}đ`;
 }
 
+// getRandomValues also works when the customer opens the menu over LAN HTTP.
+function orderRequestId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes, byte => byte.toString(16).padStart(2,'0')).join('');
+  return [hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
+}
+
 function formatMenuPrice(item: MenuItem) {
   return item.sizes.length > 1 ? `Từ ${formatPrice(item.price)}` : formatPrice(item.price);
 }
@@ -175,12 +185,14 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
   const [isOrdering, setIsOrdering] = useState(false);
   const [orderError, setOrderError] = useState<string | null>(null);
   const [orderCode, setOrderCode] = useState<string | null>(null);
-  const [requestingPayment, setRequestingPayment] = useState(false);
-  const [paymentRequested, setPaymentRequested] = useState(false);
-  const [paymentError, setPaymentError] = useState<string | null>(null);
+  const orderLock = useRef(false);
+  const priorAttempt = useRef<{id:string; body:string} | null>(null);
+  const sepay = useCustomerPayment(tableId);
   const [staffCallBusy, setStaffCallBusy] = useState(false);
   const [staffCallSent, setStaffCallSent] = useState(false);
   const [staffCallError, setStaffCallError] = useState<string | null>(null);
+
+  useEffect(() => { if (sepay.payment) setOrdersOpen(true); }, [sepay.payment]);
 
   async function requestStaff() {
     if (staffCallBusy || staffCallSent) return;
@@ -196,23 +208,6 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
       window.setTimeout(()=>setStaffCallSent(false),45000);
     } catch(error) {setStaffCallError(error instanceof Error?error.message:'Chưa gửi được yêu cầu. Bạn thử lại nhé.');}
     finally {setStaffCallBusy(false);}
-  }
-
-  async function requestPayment(targetOrderCode = orderCode) {
-    if (!targetOrderCode || requestingPayment || paymentRequested) return;
-    setRequestingPayment(true);
-    setPaymentError(null);
-    try {
-      const response = await fetchWithTimeout(`${apiBaseUrl}/orders/${encodeURIComponent(targetOrderCode)}/request-payment`, { method: "POST", headers:{Authorization:`Bearer ${token}`} });
-      const data = await response.json() as { message?: string };
-      if (response.status===401) {onExpired();return;}
-      if (!response.ok) throw new Error(data.message || "Không gửi được yêu cầu thanh toán.");
-      setPaymentRequested(true);
-    } catch (error) {
-      setPaymentError(error instanceof Error ? error.message : "Không kết nối được máy chủ.");
-    } finally {
-      setRequestingPayment(false);
-    }
   }
 
   useEffect(() => {
@@ -300,7 +295,7 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
   }
 
   function addSelectedItem() {
-    if (!selectedItem) return;
+    if (!selectedItem || orderLock.current) return;
     const extraTotal = extras.reduce((sum, extra) => sum + (selectedItem.extras.find(option=>option.name===extra)?.price??0), 0);
     const unitPrice = (selectedItem.sizes.find(size=>size.name===selectedSize)?.price??selectedItem.price) + extraTotal;
     const key = `${selectedItem.id}-${selectedSize}-${[...extras].sort().join("-")}-${note}`;
@@ -316,10 +311,12 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
   }
 
   function updateCartQuantity(key: string, quantity: number) {
+    if (orderLock.current) return;
     setCart((current) => quantity === 0 ? current.filter((cartItem) => cartItem.key !== key) : current.map((cartItem) => cartItem.key === key ? { ...cartItem, quantity } : cartItem));
   }
 
   function addChatbotSuggestion(suggestion: {id:number}) {
+    if (orderLock.current) return false;
     const item = liveMenuItems.find((candidate) => candidate.id === suggestion.id);
     if (!item) return false;
     const selectedSize=item.sizes.find(size=>size.name==="Vừa")?.name??item.sizes[0]?.name??"Tiêu chuẩn";
@@ -333,16 +330,14 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
   }
 
   async function placeOrder() {
-    if (!cart.length || isOrdering) return;
+    if (!cart.length || orderLock.current) return;
     if (!token) {setOrderError('Bàn chưa sẵn sàng gọi món. Vui lòng nhờ nhân viên nhận bàn và kiểm tra Wi-Fi nhà hàng.');return;}
     if (menuError || cart.some(line=>{const current=liveMenuItems.find(item=>item.id===line.item.id);return !current||!current.sizes.some(size=>size.name===line.size)||line.extras.some(extra=>!current.extras.some(option=>option.name===extra));})) {setOrderError('Thực đơn, khẩu phần hoặc món thêm trong giỏ vừa thay đổi. Vui lòng kiểm tra lại trước khi gửi.');return;}
+    orderLock.current = true;
     setIsOrdering(true);
     setOrderError(null);
     try {
-      const response = await fetchWithTimeout(`${apiBaseUrl}/orders`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization:`Bearer ${token}` },
-        body: JSON.stringify({
+      const input = {
           tableCode: tableId.toUpperCase(),
           customerNote: customerNote.trim() || undefined,
           items: cart.map((item) => ({
@@ -351,21 +346,34 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
             options: [{ size: item.size, extras: item.extras }],
             note: item.note || undefined
           }))
-        })
+      };
+      const body = JSON.stringify(input);
+      if (priorAttempt.current?.body !== body) priorAttempt.current = {id:orderRequestId(),body};
+      const response = await fetchWithTimeout(`${apiBaseUrl}/orders`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization:`Bearer ${token}` },
+        body: JSON.stringify({...input,requestId:priorAttempt.current.id}),
       });
       const data = await response.json() as { order?: { orderCode?: string }; message?: string };
       if (response.status===401) {onExpired();return;}
       if (!response.ok) throw new Error(data.message || "Không thể gửi đơn. Vui lòng thử lại.");
       setOrderCode(data.order?.orderCode ?? null);
+      priorAttempt.current = null;
+      setCart([]);
       setCustomerNote("");
       setOrderPlaced(true);
       setCartOpen(false);
     } catch (error) {
       setOrderError(error instanceof Error ? error.message : "Không thể gửi đơn. Vui lòng thử lại.");
     } finally {
+      orderLock.current = false;
       setIsOrdering(false);
     }
   }
+
+  const cartPanel = <CartPanel tableName={tableName} cart={cart} subtotal={subtotal} onQuantityChange={updateCartQuantity}
+    onOrder={placeOrder} isOrdering={isOrdering} orderError={orderError} customerNote={customerNote}
+    onCustomerNoteChange={setCustomerNote} />;
 
   const selectedPrice = selectedItem ? (selectedItem.sizes.find(size=>size.name===selectedSize)?.price??selectedItem.price) + extras.reduce((sum, extra) => sum + (selectedItem.extras.find(option=>option.name===extra)?.price??0), 0) : 0;
 
@@ -395,7 +403,7 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
 
           <div className="mt-auto rounded-3xl border border-coral/15 bg-[#fff7f4] p-4">
             <div className="flex items-center gap-2 font-bold"><ConciergeBell size={18} className="text-coral" /> Cần hỗ trợ?</div>
-            <p className="mt-2 text-xs leading-5 text-slate-500">Gọi nhân viên đến bàn nếu bạn cần tư vấn hoặc thanh toán tiền mặt.</p>
+            <p className="mt-2 text-xs leading-5 text-slate-500">Gọi nhân viên đến bàn khi bạn cần hỗ trợ.</p>
             <button onClick={requestStaff} disabled={staffCallBusy||staffCallSent} className="mt-4 w-full rounded-xl border border-coral/25 bg-white py-2.5 text-sm font-bold text-coral disabled:opacity-60">{staffCallBusy?"Đang gọi...":staffCallSent?"Đã báo nhân viên":"Gọi nhân viên"}</button>
             {staffCallError&&<p role="alert" className="mt-2 text-xs text-red-700">{staffCallError}</p>}
           </div>
@@ -435,15 +443,6 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
             </section>
 
             {menuError && <p className="mt-4 rounded-2xl bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">{menuError}</p>}
-            {orderCode && (
-              <div className="mt-4 rounded-2xl border border-coral/20 bg-white p-4" aria-live="polite">
-                <button type="button" disabled={requestingPayment || paymentRequested} onClick={() => requestPayment()} className="rounded-xl bg-coral px-4 py-3 text-sm font-bold text-white disabled:opacity-60">
-                  {paymentRequested ? "Đã gửi yêu cầu đến thu ngân" : requestingPayment ? "Đang gửi..." : "Yêu cầu thanh toán"}
-                </button>
-                {paymentRequested && <p className="mt-2 text-sm text-slate-600">Vui lòng chờ nhân viên kiểm tra hóa đơn và xác nhận phương thức thanh toán.</p>}
-                {paymentError && <p role="alert" className="mt-2 text-sm text-red-700">{paymentError}</p>}
-              </div>
-            )}
 
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
               <label className="relative min-w-0 flex-1">
@@ -518,7 +517,7 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
         </section>
 
         <aside className="hidden border-l border-slate-200 bg-white xl:block">
-          <CartPanel tableName={tableName} cart={cart} subtotal={subtotal} onQuantityChange={updateCartQuantity} onOrder={placeOrder} isOrdering={isOrdering} orderError={orderError} customerNote={customerNote} onCustomerNoteChange={setCustomerNote} />
+          {cartPanel}
         </aside>
       </div>
 
@@ -529,7 +528,13 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
       </nav>
 
       <MenuChatbot cartItemIds={cart.map((line) => line.item.id)} onAdd={addChatbotSuggestion} />
-      {ordersOpen && <CustomerOrdersDialog tableCode={tableId} token={token} onClose={() => setOrdersOpen(false)} onExpired={onExpired} onRequestPayment={requestPayment} requestingPayment={requestingPayment} paymentRequested={paymentRequested} paymentError={paymentError} />}
+      {ordersOpen && <CustomerOrdersDialog tableCode={tableId} token={token} onClose={() => setOrdersOpen(false)}
+        onExpired={onExpired} transferEnabled={sepay.enabled} onStartTransfer={sepay.start}
+        transferPanel={sepay.payment && <CustomerPaymentPanel key={sepay.payment.paymentCode} payment={sepay.payment}
+          status={sepay.status} connectionError={sepay.connectionError} onDismiss={() => {
+            if (sepay.status === 'paid' && !sepay.sessionOpen) onExpired();
+            sepay.dismiss();
+          }} />} />}
 
       {selectedItem && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-0 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={`Tùy chọn ${selectedItem.name}`}>
@@ -583,7 +588,7 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
         <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm xl:hidden" role="dialog" aria-modal="true" aria-label="Giỏ hàng">
           <div className="ml-auto h-full w-full max-w-md overflow-y-auto bg-white shadow-2xl">
             <button onClick={() => setCartOpen(false)} className="absolute right-4 top-4 z-10 grid h-10 w-10 place-items-center rounded-full bg-slate-100" aria-label="Đóng giỏ hàng"><X size={18} /></button>
-            <CartPanel tableName={tableName} cart={cart} subtotal={subtotal} onQuantityChange={updateCartQuantity} onOrder={placeOrder} isOrdering={isOrdering} orderError={orderError} customerNote={customerNote} onCustomerNoteChange={setCustomerNote} />
+            {cartPanel}
           </div>
         </div>
       )}
@@ -595,7 +600,8 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
             <h2 className="mt-5 text-2xl font-black">Đã gửi món đến bếp!</h2>
             <p className="mt-2 text-sm leading-6 text-slate-500">Đơn {orderCode ? `#${orderCode}` : ""} của {tableName} đã được ghi nhận. Bếp sẽ bắt đầu chuẩn bị trong ít phút.</p>
             <div className="mt-5 flex items-center justify-center gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-sm font-bold text-amber-700"><ChefHat size={18} /> Trạng thái: Đơn mới</div>
-            <button onClick={() => { setOrderPlaced(false); setCart([]); }} className="mt-5 h-12 w-full rounded-2xl bg-coral font-black text-white">Tiếp tục xem thực đơn</button>
+            <button onClick={() => setOrderPlaced(false)} className="mt-5 h-12 w-full rounded-2xl bg-coral font-black text-white">Tiếp tục xem thực đơn</button>
+            <button onClick={() => { setOrderPlaced(false); setOrdersOpen(true); }} className="mt-3 h-12 w-full rounded-2xl border border-coral font-black text-coral">Xem đơn của tôi</button>
           </div>
         </div>
       )}
@@ -603,7 +609,17 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
   );
 }
 
-function CartPanel({ tableName, cart, subtotal, onQuantityChange, onOrder, isOrdering, orderError, customerNote, onCustomerNoteChange }: { tableName: string; cart: CartItem[]; subtotal: number; onQuantityChange: (key: string, quantity: number) => void; onOrder: () => void; isOrdering: boolean; orderError: string | null; customerNote:string; onCustomerNoteChange:(note:string)=>void }) {
+function CartPanel({ tableName, cart, subtotal, onQuantityChange, onOrder, isOrdering, orderError, customerNote, onCustomerNoteChange }: {
+  tableName:string;
+  cart:CartItem[];
+  subtotal:number;
+  onQuantityChange:(key:string, quantity:number)=>void;
+  onOrder:()=>void;
+  isOrdering:boolean;
+  orderError:string|null;
+  customerNote:string;
+  onCustomerNoteChange:(note:string)=>void;
+}) {
   return (
     <div className="sticky top-0 flex min-h-screen flex-col px-5 py-6">
       <div className="pr-12 xl:pr-0">

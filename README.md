@@ -56,7 +56,7 @@ Ha tang phu tro:
 
 - MySQL luu menu, ban, don hang, thanh toan, nhan vien.
 - Redis quan ly phien ban, cache va kenh message real-time.
-- SEPay/VietQR duoc chuan bi o lop payment service de tich hop that.
+- Thu ngân có thể tạo VietQR SePay và nhận xác nhận chuyển khoản tự động qua webhook HMAC. Xem [cấu hình và kiểm thử SePay](docs/thanh-toan-sepay.md).
 
 ## Cai dat tren may moi
 

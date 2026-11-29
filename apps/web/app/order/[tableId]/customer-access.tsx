@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { customerCheckoutKey } from './customer-payment';
 
 // QR dẫn thẳng vào thực đơn; phiên được cấp tự động phía sau giao diện.
 export function CustomerAccess({tableCode, children}: {
@@ -39,6 +40,8 @@ export function CustomerAccess({tableCode, children}: {
             if (token) {expired();return;}
           } else throw new Error('Không kết nối được bàn. Hãy kiểm tra Wi-Fi nhà hàng.');
         }
+        // Preserve the previous payment result on refresh instead of opening a new table session.
+        try { if (sessionStorage.getItem(customerCheckoutKey(tableCode))) {expired();return;} } catch {}
         const response=await fetch('/api/customer/customer-sessions/join',{
           method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tableCode}),
           signal:AbortSignal.timeout(10000),

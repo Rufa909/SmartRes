@@ -7,16 +7,18 @@ import type { Pool, RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import { createToken, readToken, verifyPassword, type Role, type AuthUser } from './auth.js';
 import { readInvoice } from './invoice.js';
 import { parseInvoiceSnapshot } from './invoice-storage.js';
-import { openDiningSession } from './customer-sessions.js';
+import { openDiningSession, orderDiningSessionMatch } from './customer-sessions.js';
 import {MenuError,menuInput,updateMenuInput,categoryInput,updateCategoryInput,availabilityInput,readManagedMenu,saveMenuItem,saveCategory,setMenuAvailability} from './menu-management.js';
 import {readManagementOverview} from './management-overview.js';
 import {readItemTimings} from './item-timing.js';
 import {PromotionError,promotionInput,readPromotions,readPromotion,savePromotion,togglePromotion,evaluatePromotion} from './promotions.js';
-import {DiscountCodeError,discountCodeInput,discountCodeText,readDiscountCodes,saveDiscountCode,toggleDiscountCode,findDiscountCode,validateDiscountCode,lockInvoiceDiscountCode,redeemInvoiceDiscountCode} from './discount-codes.js';
+import {DiscountCodeError,discountCodeInput,discountCodeText,readDiscountCodes,saveDiscountCode,toggleDiscountCode,findDiscountCode,validateDiscountCode} from './discount-codes.js';
 import {UserManagementError,createUserInput,updateUserInput,resetPasswordInput,deleteUserInput,readEmployees,createEmployee,updateEmployee,resetEmployeePassword,deleteEmployee} from './user-management.js';
 import {createChatbotRouter} from './routes/chatbot.routes.js';
 import {MenuRepository} from './repositories/menu.repository.js';
 import {env} from './config/env.js';
+import { finishDiningSession, hasUnservedPrepaidItems, InvoicePaymentError, lockPaymentTable, readLockedPaymentInvoice, settleInvoice, validatePaymentInvoice } from './invoice-payment.js';
+import { createSepayPayment, readSepayPayment, sepayConfig, sepayPaymentCode } from './sepay.js';
 
 class ApiError extends Error { constructor(public status: number, message: string) { super(message); } }
 const id = z.coerce.number().int().positive();
@@ -28,7 +30,7 @@ const adjustmentLine = z.union([
 ]);
 const currentUser = (req: express.Request) => (req as express.Request & {user:AuthUser}).user;
 
-export function createStaffApp(db: Pool) {
+export function createStaffApp(db: Pool, sepay = sepayConfig(env.SEPAY_WEBHOOK_SECRET, env.SEPAY_BANK_ACCOUNT, env.SEPAY_BANK_CODE)) {
   const app = express();
   app.use(helmet(), cors({origin: ['http://127.0.0.1:5178','http://localhost:5178']}), express.json({limit:'32kb'}));
   const route = (fn: RequestHandler): RequestHandler => (req,res,next) => { Promise.resolve(fn(req,res,next)).catch(next); };
@@ -162,12 +164,18 @@ export function createStaffApp(db: Pool) {
       const [items] = await c.query<RowDataPacket[]>(`SELECT i.id,t.code AS tableCode,i.item_name AS name,i.quantity,i.status,
         i.unit_price AS unitPrice,i.note,o.customer_note AS customerNote,o.order_code AS orderCode,o.created_at AS createdAt
         FROM order_items i JOIN orders o ON o.id=i.order_id JOIN restaurant_tables t ON t.id=o.table_id
-        WHERE o.status <> 'cancelled' AND o.payment_status='unpaid' ORDER BY i.id DESC`);
-      const [supportRequests]=await c.query<RowDataPacket[]>(`SELECT r.id,t.code AS tableCode,t.name AS tableName,r.requested_at AS requestedAt
+        LEFT JOIN dining_sessions s ON ${orderDiningSessionMatch}
+        WHERE o.status <> 'cancelled' AND (o.payment_status='unpaid'
+          OR (s.id IS NOT NULL AND s.revoked_at IS NULL AND i.status<>'served')) ORDER BY i.id DESC`);
+      const [supportRequests]=await c.query<RowDataPacket[]>(`SELECT r.id,t.code AS tableCode,t.name AS tableName,r.requested_at AS requestedAt,
+        r.payment_order_id IS NOT NULL AS cashPayment
         FROM customer_service_requests r JOIN restaurant_tables t ON t.id=r.table_id
-        WHERE r.status='pending' ORDER BY r.requested_at,r.id`);
+        LEFT JOIN orders payment_order ON payment_order.id=r.payment_order_id AND payment_order.table_id=r.table_id
+        WHERE r.status='pending' AND (r.payment_order_id IS NULL
+          OR (payment_order.payment_status='unpaid' AND payment_order.status<>'cancelled'))
+        ORDER BY r.requested_at,r.id`);
       await c.commit();
-      res.json({tables,menu:menu.map(m=>({...m,price:Number(m.price),available:Boolean(m.available)})),items,supportRequests:supportRequests.map(request=>({...request,id:Number(request.id)}))});
+      res.json({tables,menu:menu.map(m=>({...m,price:Number(m.price),available:Boolean(m.available)})),items,supportRequests:supportRequests.map(request=>({...request,id:Number(request.id),cashPayment:Boolean(request.cashPayment)}))});
     } catch(e) { await c.rollback(); throw e; } finally { c.release(); }
   }));
   app.post('/api/staff/support-requests/:id/acknowledge',requireRole('staff','manager','cashier'),route(async(req,res)=>{
@@ -188,12 +196,34 @@ export function createStaffApp(db: Pool) {
       if (!tables.length) throw new ApiError(404,'Không tìm thấy bàn.');
       const table=tables[0];
       const [rows]=await c.query<RowDataPacket[]>(`SELECT i.id,i.item_name AS name,i.quantity,i.unit_price AS unitPrice,i.status,i.note,o.customer_note AS customerNote,
-        o.order_code AS orderCode,o.created_at AS createdAt FROM order_items i JOIN orders o ON o.id=i.order_id
-        WHERE o.table_id=? AND o.payment_status='unpaid' AND o.status<>'cancelled' AND ? IN ('dining','waiting_payment')
+        o.order_code AS orderCode,o.created_at AS createdAt,o.payment_status AS paymentStatus
+        FROM order_items i JOIN orders o ON o.id=i.order_id LEFT JOIN dining_sessions s ON ${orderDiningSessionMatch}
+        WHERE o.table_id=? AND (o.payment_status='unpaid' OR (s.id IS NOT NULL AND s.revoked_at IS NULL))
+          AND o.status<>'cancelled' AND ? IN ('dining','waiting_payment')
         ORDER BY o.id,i.id`,[table.id,table.status]);
-      const items=rows.map(i=>({...i,quantity:Number(i.quantity),unitPrice:Number(i.unitPrice),lineTotal:Number(i.quantity)*Number(i.unitPrice)}));
+      const items=rows.map(i=>({...i,paymentStatus:String(i.paymentStatus),quantity:Number(i.quantity),unitPrice:Number(i.unitPrice),lineTotal:Number(i.quantity)*Number(i.unitPrice)}));
       await c.commit();
-      res.set('Cache-Control','no-store').json({table,items,subtotalAmount:items.reduce((total,i)=>total+i.lineTotal,0)});
+      const subtotalAmount=items.reduce((total,i)=>total+(i.paymentStatus==='unpaid' ? i.lineTotal : 0),0);
+      res.set('Cache-Control','no-store').json({table,items,subtotalAmount});
+    } catch(e) {await c.rollback();throw e;} finally {c.release();}
+  }));
+  app.post('/api/staff/tables/:id/finish-visit', requireRole('staff','manager'), route(async (req,res) => {
+    const tableId=id.parse(req.params.id);
+    const c=await db.getConnection();
+    try {
+      await c.beginTransaction();
+      if (await lockPaymentTable(c,tableId) !== 'dining') throw new ApiError(409,'Bàn chưa có lượt ăn đang phục vụ.');
+      const [orders] = await c.query<RowDataPacket[]>(`SELECT
+        EXISTS(SELECT 1 FROM orders WHERE table_id=? AND status<>'cancelled' AND payment_status='unpaid') AS unpaid,
+        EXISTS(SELECT 1 FROM orders o JOIN dining_sessions s ON ${orderDiningSessionMatch}
+          WHERE o.table_id=? AND o.status<>'cancelled' AND o.payment_status='paid' AND s.revoked_at IS NULL) AS paid`,
+      [tableId,tableId]);
+      if (!orders[0].paid || orders[0].unpaid || await hasUnservedPrepaidItems(c,tableId)) {
+        throw new ApiError(409,'Chỉ kết thúc lượt sau khi tất cả món đã được thanh toán và phục vụ.');
+      }
+      await finishDiningSession(c,tableId);
+      await c.commit();
+      res.json({ok:true});
     } catch(e) {await c.rollback();throw e;} finally {c.release();}
   }));
   app.post('/api/staff/tables/:id/seat', requireRole('staff','manager'), route(async (req,res) => {
@@ -257,7 +287,7 @@ export function createStaffApp(db: Pool) {
       const invoice = await readInvoice(c,tableId);
       if (!invoice) throw new ApiError(409,'Bàn không còn hóa đơn chưa thanh toán.');
       await c.commit();
-      res.json({invoice});
+      res.json({invoice:{...invoice,sepayEnabled:Boolean(sepay && ['cashier','manager'].includes(currentUser(req).role))}});
     } catch(e) { await c.rollback(); throw e; } finally { c.release(); }
   }));
   app.get('/api/staff/cashier/menu', requireRole('cashier','manager'), route(async (_req,res) => {
@@ -396,43 +426,33 @@ export function createStaffApp(db: Pool) {
     if (!rows.length) throw new ApiError(404,'Không tìm thấy hóa đơn đã lưu.');
     res.json({invoice:{...parseInvoiceSnapshot(rows[0].snapshot),historyId:Number(rows[0].id)}});
   }));
+  app.post('/api/staff/tables/:id/sepay', requireRole('cashier','manager'), route(async (req,res) => {
+    if (!sepay) throw new ApiError(503,'Chưa cấu hình thanh toán SePay.');
+    const tableId = id.parse(req.params.id);
+    const input = z.object({version:z.string().length(64),confirmUnserved:z.boolean().default(false)}).strict().parse(req.body);
+    const payment = await createSepayPayment(db,sepay,tableId,{...input,cashierName:currentUser(req).displayName});
+    res.set('Cache-Control','no-store').json({payment});
+  }));
+  app.get('/api/staff/tables/:id/sepay/:code', requireRole('cashier','manager'), route(async (req,res) => {
+    const payment = await readSepayPayment(db,id.parse(req.params.id),sepayPaymentCode.parse(req.params.code));
+    res.set('Cache-Control','no-store').json(payment);
+  }));
   app.post(['/api/staff/tables/:id/pay','/api/v1/orders/pay'], requireRole('staff','cashier','manager'), route(async (req,res) => {
     const tableId = id.parse(req.params.id??req.body.tableId);
     const method = z.enum(['cash','bank_transfer','card']).parse(req.body.paymentMethod);
     const confirmUnserved = z.boolean().default(false).parse(req.body.confirmUnserved);
+    const version = z.string().length(64).optional().parse(req.body.version);
+    const orderCodes = z.array(z.string()).optional().parse(req.body.orderCodes);
     const c = await db.getConnection();
     try {
       await c.beginTransaction();
-      const [tables] = await c.query<RowDataPacket[]>('SELECT status FROM restaurant_tables WHERE id=? FOR UPDATE',[tableId]);
-      if (!['dining','waiting_payment'].includes(tables[0]?.status)) throw new ApiError(409,'Bàn không còn đang phục vụ hoặc chờ thanh toán.');
-      const [pending] = await c.query<RowDataPacket[]>(`SELECT i.id FROM order_items i JOIN orders o ON o.id=i.order_id
-        WHERE o.table_id=? AND o.payment_status='unpaid' AND o.status<>'cancelled' AND i.status<>'served' LIMIT 1`,[tableId]);
-      if (pending.length && !confirmUnserved) throw new ApiError(409,'Đơn hàng còn món chưa phục vụ. Vui lòng xác nhận thanh toán ngay.');
-      const [orders] = await c.query<RowDataPacket[]>('SELECT id,total_amount FROM orders WHERE table_id=? AND payment_status=\'unpaid\' AND status<>\'cancelled\' FOR UPDATE',[tableId]);
-      if (!orders.length) throw new ApiError(409,'Bàn không còn hóa đơn chưa thanh toán.');
-      orders.sort((a,b)=>Number(a.id)-Number(b.id));
-      await lockInvoiceDiscountCode(c,Number(orders[0].id));
-      const invoice = (await readInvoice(c,tableId))!;
-      const version = z.string().length(64).optional().parse(req.body.version);
-      if (version && version !== invoice.version) throw new ApiError(409,'Hóa đơn đã thay đổi. Vui lòng mở lại chi tiết trước khi thanh toán.');
-      if (!invoice.items.length) throw new ApiError(409,'Hóa đơn chưa có món ăn.');
-      if (invoice.discountError) throw new ApiError(409,invoice.discountError);
-      const expected = z.array(z.string()).optional().parse(req.body.orderCodes);
-      if (expected && JSON.stringify(expected) !== JSON.stringify(invoice.orderCodes)) throw new ApiError(409,'Hóa đơn đã thay đổi. Vui lòng mở lại chi tiết.');
-      await redeemInvoiceDiscountCode(c,Number(orders[0].id),invoice.subtotalAmount,invoice.invoiceCode);
-      await c.execute(`UPDATE orders SET payment_status='paid',payment_method=?,paid_at=CURRENT_TIMESTAMP WHERE table_id=? AND payment_status='unpaid' AND status<>'cancelled'`,[method,tableId]);
-      const [paidRows] = await c.query<RowDataPacket[]>('SELECT paid_at FROM orders WHERE id=?',[orders[0].id]);
-      invoice.paidAt = new Date(paidRows[0].paid_at).toISOString();
-      invoice.issuedAt = invoice.paidAt;
-      invoice.paymentStatus = 'paid';
-      invoice.paymentMethod = method;
-      const receipt = {...invoice,cashierName:currentUser(req).displayName};
-      const [saved] = await c.execute<ResultSetHeader>(`INSERT INTO cashier_invoices(invoice_code,table_id,table_code,total_amount,payment_method,paid_at,cashier_name,snapshot)
-        VALUES(?,?,?,?,?,?,?,?)`,[invoice.invoiceCode,tableId,invoice.tableCode,invoice.totalAmount,method,paidRows[0].paid_at,receipt.cashierName,JSON.stringify(receipt)]);
-      await c.execute(`UPDATE restaurant_tables SET status='available',guests=0,seated_at=NULL WHERE id=? AND status IN ('dining','waiting_payment')`,[tableId]);
-      await c.execute('UPDATE dining_sessions SET revoked_at=NOW() WHERE table_id=? AND revoked_at IS NULL',[tableId]);
+      const status = await lockPaymentTable(c,tableId);
+      const bill = await readLockedPaymentInvoice(c,tableId,status);
+      if (!bill) throw new ApiError(409,'Bàn không còn hóa đơn chưa thanh toán.');
+      validatePaymentInvoice(bill,{version,orderCodes,confirmUnserved});
+      const receipt = await settleInvoice(c,bill,{method,cashierName:currentUser(req).displayName});
       await c.commit();
-      res.json({ok:true,tableId,paymentMethod:method,totalAmount:invoice.totalAmount,invoice:{...receipt,historyId:saved.insertId}});
+      res.json({ok:true,tableId,paymentMethod:method,totalAmount:receipt.totalAmount,invoice:receipt});
     } catch(e) { await c.rollback(); throw e; } finally { c.release(); }
   }));
   app.post('/api/staff/orders', requireRole('staff','manager'), route(async (req,res) => {
@@ -470,13 +490,16 @@ export function createStaffApp(db: Pool) {
     const previous=status==='cooking'?'preparing':'cooking';
     // Cập nhật có điều kiện: hai thiết bị không thể đưa món lùi trạng thái.
     const [result]=await db.execute<ResultSetHeader>(`UPDATE order_items i JOIN orders o ON o.id=i.order_id
+      LEFT JOIN dining_sessions s ON ${orderDiningSessionMatch}
       SET i.status=?,
         i.cooking_started_at=IF(?='cooking',COALESCE(i.cooking_started_at,CURRENT_TIMESTAMP),i.cooking_started_at),
         i.completed_at=IF(?='completed',COALESCE(i.completed_at,CURRENT_TIMESTAMP),i.completed_at)
-      WHERE i.id=? AND i.status=? AND o.status<>'cancelled' AND o.payment_status='unpaid'`,[status,status,status,itemId,previous]);
+      WHERE i.id=? AND i.status=? AND o.status<>'cancelled'
+      AND (o.payment_status='unpaid' OR (s.id IS NOT NULL AND s.revoked_at IS NULL))`,[status,status,status,itemId,previous]);
     if(!result.affectedRows) {
       const [rows]=await db.query<RowDataPacket[]>(`SELECT i.status FROM order_items i JOIN orders o ON o.id=i.order_id
-        WHERE i.id=? AND o.status<>'cancelled' AND o.payment_status='unpaid'`,[itemId]);
+        LEFT JOIN dining_sessions s ON ${orderDiningSessionMatch} WHERE i.id=? AND o.status<>'cancelled'
+        AND (o.payment_status='unpaid' OR (s.id IS NOT NULL AND s.revoked_at IS NULL))`,[itemId]);
       if(rows[0]?.status!==status) throw new ApiError(409,'Món đã đổi trạng thái hoặc chưa tới bước này. Hãy tải lại danh sách.');
     }
     res.json({ok:true,status});
@@ -493,7 +516,7 @@ export function createStaffApp(db: Pool) {
   }));
   app.use((_req,res)=>res.status(404).json({message:'Không tìm thấy API.'}));
   app.use((error: unknown,_req: express.Request,res: express.Response,_next: express.NextFunction) => {
-    if(error instanceof ApiError || error instanceof MenuError || error instanceof UserManagementError || error instanceof PromotionError || error instanceof DiscountCodeError) { res.status(error.status).json({message:error.message}); return; }
+    if(error instanceof ApiError || error instanceof InvoicePaymentError || error instanceof MenuError || error instanceof UserManagementError || error instanceof PromotionError || error instanceof DiscountCodeError) { res.status(error.status).json({message:error.message}); return; }
     if(error instanceof ZodError || error instanceof SyntaxError) {res.status(400).json({message:'Dữ liệu gửi lên không hợp lệ.'});return;}
     console.error('Staff API failed:', (error as {code?:string}).code ?? 'UNKNOWN');
     res.status(503).json({message:'Không thể lưu hoặc tải dữ liệu MySQL. Vui lòng thử lại.'});

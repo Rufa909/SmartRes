@@ -185,7 +185,11 @@ class _StaffPageState extends State<StaffPage> {
                           Icons.room_service_outlined,
                           color: staffGreen,
                         ),
-                        title: Text('Bàn ${request['tableCode']} cần hỗ trợ'),
+                        title: Text(
+                          request['cashPayment'] == true
+                              ? 'Bàn ${request['tableCode']} thanh toán tiền mặt'
+                              : 'Bàn ${request['tableCode']} cần hỗ trợ',
+                        ),
                         subtitle: Text('Gọi lúc $time'),
                         trailing: TextButton(
                           onPressed: () async {
@@ -608,6 +612,31 @@ class _StaffPageState extends State<StaffPage> {
             mutate(
               () => api.payment(table['id'] as int),
               'Đã gửi yêu cầu thanh toán.',
+            );
+          },
+          onFinishVisit: (table) async {
+            final confirmed = await showDialog<bool>(
+              context: sheetContext,
+              builder: (dialogContext) => AlertDialog(
+                title: Text('Kết thúc lượt bàn ${table['code']}?'),
+                content: const Text('Xác nhận khách đã rời bàn.'),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext, false),
+                    child: const Text('Quay lại'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(dialogContext, true),
+                    child: const Text('Kết thúc lượt'),
+                  ),
+                ],
+              ),
+            );
+            if (confirmed != true || !sheetContext.mounted) return;
+            Navigator.pop(sheetContext);
+            await mutate(
+              () => api.finishVisit(table['id'] as int),
+              'Đã kết thúc lượt.',
             );
           },
         ),

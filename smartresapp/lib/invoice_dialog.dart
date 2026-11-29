@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'invoice_document.dart';
 import 'invoice_editor.dart';
+import 'sepay_payment_dialog.dart';
 import 'staff_api.dart';
 import 'table_status.dart';
 
@@ -31,6 +32,7 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
   String method = 'cash';
   String? error;
   bool busy = false;
+  bool sepayEnabled = false;
   final percentage = TextEditingController();
   final voucher = TextEditingController();
   String discountMode = 'manual';
@@ -102,6 +104,9 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
   }
 
   void syncDiscount(Map<String, dynamic> bill) {
+    if (bill.containsKey('sepayEnabled')) {
+      sepayEnabled = bill['sepayEnabled'] == true;
+    }
     foundDiscount = null;
     discountMode = bill['discountMode'] == 'voucher'
         ? 'discount_code'
@@ -237,7 +242,7 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
     }
   }
 
-  Future<void> pay() async {
+  Future<void> pay({bool viaSepay = false}) async {
     if (busy) return;
     setState(() {
       busy = true;
@@ -311,6 +316,29 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
           ),
         );
         if (confirmed != true || !mounted) return;
+      }
+      if (viaSepay) {
+        final payment = await widget.api.createSepayPayment(
+          widget.tableId,
+          latest['version'] as String,
+          confirmUnserved: pending > 0,
+        );
+        if (!mounted) return;
+        widget.onUpdated?.call();
+        final receipt = await showDialog<Map<String, dynamic>>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => SepayPaymentDialog(
+            api: widget.api,
+            tableId: widget.tableId,
+            payment: payment,
+          ),
+        );
+        if (mounted && receipt != null) {
+          widget.onPaid(receipt);
+          if (mounted) setState(() => invoice = receipt);
+        }
+        return;
       }
       final result = await widget.api.pay(
         widget.tableId,
@@ -843,6 +871,14 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
             onPressed: busy ? null : () => Navigator.pop(context),
             child: const Text('Đóng'),
           ),
+          if (bill != null && !paid && sepayEnabled)
+            OutlinedButton.icon(
+              onPressed: busy || discountDirty || bill['discountError'] != null
+                  ? null
+                  : () => pay(viaSepay: true),
+              icon: const Icon(Icons.qr_code_2),
+              label: const Text('VietQR SePay'),
+            ),
           if (bill != null && !paid)
             FilledButton.icon(
               onPressed: busy || discountDirty || bill['discountError'] != null

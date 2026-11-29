@@ -2,6 +2,7 @@ CREATE TABLE IF NOT EXISTS customer_service_requests (
  id BIGINT PRIMARY KEY AUTO_INCREMENT,
  table_id BIGINT NOT NULL,
  dining_session_id CHAR(36) NOT NULL,
+ payment_order_id BIGINT NULL,
  status ENUM('pending','acknowledged') NOT NULL DEFAULT 'pending',
  requested_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
  acknowledged_at TIMESTAMP NULL,

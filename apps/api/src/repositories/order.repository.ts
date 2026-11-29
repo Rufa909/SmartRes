@@ -2,6 +2,7 @@ import { db } from "../infrastructure/database.js";
 import type { ResultSetHeader, RowDataPacket } from "mysql2";
 import type { Pool } from 'mysql2/promise';
 import { createHash, randomUUID } from "node:crypto";
+import { enqueueCustomerServiceRequest } from '../customer-support.js';
 import { CustomerAccessError, requireCustomerSession } from '../customer-sessions.js';
 
 export interface CreateOrderItemInput {
@@ -13,6 +14,7 @@ export interface CreateOrderItemInput {
 
 export interface CreateOrderInput {
   tableCode: string;
+  requestId?: string;
   customerNote?: string;
   items: CreateOrderItemInput[];
 }
@@ -68,7 +70,11 @@ export class OrderRepository {
           unitPrice: Number(row.unitPrice), status: String(row.itemStatus), note: row.note === null ? null : String(row.note),
         });
       }
-      return { tableStatus: String(tables[0].status), orders: [...orderMap.values()] };
+      const [cashRequest] = await c.query<RowDataPacket[]>(`SELECT 1 FROM customer_service_requests
+        WHERE dining_session_id=? AND payment_order_id=(
+          SELECT MIN(id) FROM orders WHERE table_id=? AND payment_status='unpaid' AND status<>'cancelled'
+        ) LIMIT 1`, [sessionId,tables[0].id]);
+      return { tableStatus: String(tables[0].status), orders: [...orderMap.values()], cashPaymentRequested: cashRequest.length > 0 };
     } finally {
       c.release();
     }
@@ -77,14 +83,17 @@ export class OrderRepository {
   async requestPayment(orderCode: string, token?: string) {
     const c = await this.database.getConnection();
     try {
-      await c.beginTransaction();
       const [order] = await c.query<RowDataPacket[]>('SELECT table_id FROM orders WHERE order_code=?',[orderCode]);
       if (!order.length) throw new Error('Không tìm thấy đơn hàng.');
-      const tableId = order[0].table_id;
+      const tableId = Number(order[0].table_id);
+      await c.beginTransaction();
       const [tables] = await c.query<RowDataPacket[]>('SELECT status FROM restaurant_tables WHERE id=? FOR UPDATE',[tableId]);
-      const sessionId = await requireCustomerSession(c, Number(tableId), token, true);
+      const sessionId = await requireCustomerSession(c, tableId, token, true);
       const [unpaid] = await c.query<RowDataPacket[]>(`SELECT id FROM orders WHERE order_code=? AND dining_session_id=? AND payment_status='unpaid' AND status<>'cancelled'`,[orderCode,sessionId]);
       if (!unpaid.length || !['dining','waiting_payment'].includes(tables[0]?.status)) throw new Error('Đơn hàng không còn chờ thanh toán.');
+      const [invoice] = await c.query<RowDataPacket[]>(`SELECT id FROM orders
+        WHERE table_id=? AND payment_status='unpaid' AND status<>'cancelled' ORDER BY id LIMIT 1`, [tableId]);
+      await enqueueCustomerServiceRequest(c, tableId, sessionId, Number(invoice[0].id));
       await c.execute("UPDATE restaurant_tables SET status='waiting_payment' WHERE id=?",[tableId]);
       await c.commit();
       return {ok:true};
@@ -102,10 +111,27 @@ export class OrderRepository {
         [input.tableCode]
       );
       const table = tables[0];
-      if (!table || table.status !== 'dining') {
+      if (!table || (!input.requestId && table.status !== 'dining')) {
         throw new Error("Bàn không hợp lệ hoặc đang tạm ngưng phục vụ.");
       }
-      const sessionId = await requireCustomerSession(connection, Number(table.id), token);
+      const sessionId = await requireCustomerSession(connection, Number(table.id), token, Boolean(input.requestId));
+      const requestId = input.requestId ?? randomUUID();
+      const requestHash = createHash('sha256').update(JSON.stringify({tableCode:input.tableCode,customerNote:input.customerNote,items:input.items})).digest('hex');
+      if (input.requestId) {
+        const [existing] = await connection.query<RowDataPacket[]>(`SELECT id,order_code AS orderCode,request_hash AS requestHash,
+          dining_session_id AS sessionId,status,payment_status AS paymentStatus,total_amount AS totalAmount,created_at AS createdAt
+          FROM orders WHERE request_id=?`,[requestId]);
+        const previous = existing[0];
+        if (previous) {
+          if (previous.sessionId !== sessionId || previous.requestHash !== requestHash) {
+            throw new CustomerAccessError(409,'Yêu cầu gọi món đã được sử dụng. Vui lòng kiểm tra lại giỏ.');
+          }
+          await connection.commit();
+          return {id:String(previous.id),orderCode:String(previous.orderCode),tableCode:input.tableCode,status:String(previous.status),
+            paymentStatus:String(previous.paymentStatus),totalAmount:Number(previous.totalAmount),items:input.items,createdAt:new Date(previous.createdAt).toISOString()};
+        }
+      }
+      if (table.status !== 'dining') throw new CustomerAccessError(409,'Bàn đang chờ thanh toán và không thể gửi thêm món.');
       const [recent] = await connection.query<RowDataPacket[]>(`SELECT COUNT(*) AS total FROM orders
         WHERE dining_session_id=? AND created_at>DATE_SUB(NOW(), INTERVAL 1 MINUTE)`,[sessionId]);
       if (Number(recent[0].total)>=10) throw new CustomerAccessError(429,'Bàn gửi quá nhiều đơn trong một phút. Vui lòng chờ rồi thử lại.');
@@ -145,8 +171,6 @@ export class OrderRepository {
         totalAmount += unitPrice * item.quantity;
       }
 
-      const requestId = randomUUID();
-      const requestHash = createHash("sha256").update(JSON.stringify({ tableCode: input.tableCode, items: input.items })).digest("hex");
       const orderCode = `SR-${randomUUID()}`;
 
       const [orderResult] = await connection.execute<ResultSetHeader>(
@@ -198,17 +222,5 @@ export class OrderRepository {
     return { id: orderId, status };
   }
 
-  async markPaidByCode(orderCode: string, providerTransactionId: string, rawPayload: unknown) {
-    await this.database.execute(
-      `UPDATE orders SET payment_status = 'paid' WHERE order_code = ?`,
-      [orderCode]
-    );
-    await this.database.execute(
-      `INSERT INTO payments (order_id, method, status, amount, provider_transaction_id, raw_payload, confirmed_at)
-       SELECT id, 'sepay_vietqr', 'confirmed', total_amount, ?, CAST(? AS JSON), NOW()
-       FROM orders WHERE order_code = ?`,
-      [providerTransactionId, JSON.stringify(rawPayload), orderCode]
-    );
-  }
 }
 

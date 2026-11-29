@@ -18,8 +18,9 @@ const envSchema = z.object({
   REDIS_URL: z.string().default("redis://localhost:6379"),
   AI_SERVICE_URL: z.string().default("http://localhost:8000"),
   JWT_SECRET: z.string().default("change_me"),
-  SEPAY_API_KEY: z.string().default(""),
-  SEPAY_WEBHOOK_SECRET: z.string().default("")
+  SEPAY_WEBHOOK_SECRET: z.string().default(""),
+  SEPAY_BANK_ACCOUNT: z.string().default(""),
+  SEPAY_BANK_CODE: z.string().default("")
 });
 
 export const env = envSchema.parse(process.env);

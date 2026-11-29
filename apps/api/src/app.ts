@@ -14,13 +14,18 @@ import { MenuRepository } from './repositories/menu.repository.js';
 import { env } from './config/env.js';
 import { createCustomerSupportRouter } from './customer-support.js';
 import type {Pool} from 'mysql2/promise';
+import { createSepayWebhook } from './routes/payment.routes.js';
+import { recordSepayTransfer, sepayConfig } from './sepay.js';
+import { createCustomerPaymentsRouter } from './routes/customer-payments.routes.js';
+import { InvoicePaymentError } from './invoice-payment.js';
 
-export function createApp(database: Pool = db) {
+export function createApp(database: Pool = db, sepay = sepayConfig(env.SEPAY_WEBHOOK_SECRET, env.SEPAY_BANK_ACCOUNT, env.SEPAY_BANK_CODE)) {
   const app = express();
   const container = createContainer(database);
 
   app.use(helmet());
   app.use(cors());
+  if (sepay) app.use('/api/payments', createSepayWebhook(sepay.secret, transfer => recordSepayTransfer(database, transfer)));
   app.use(express.json({limit:'32kb'}));
   app.use((_req,res,next) => {res.set('Cache-Control','no-store');next();});
 
@@ -39,7 +44,8 @@ export function createApp(database: Pool = db) {
   app.use("/api/orders", createOrderRouter(container.orderController));
   app.use('/api/customer-sessions',createCustomerSessionsRouter(database));
   app.use('/api/customer-support',createCustomerSupportRouter(database));
-  // Customer API không công khai API sửa trạng thái hoặc webhook thanh toán mẫu.
+  app.use('/api/customer-payments',createCustomerPaymentsRouter(database,sepay));
+  // Customer API does not expose manual order status changes.
   app.use((_req,res) => {res.status(404).json({message:'Không tìm thấy API.'});});
 
   app.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
@@ -47,7 +53,7 @@ export function createApp(database: Pool = db) {
       res.status(400).json({ message: "Dữ liệu gọi món không hợp lệ." });
       return;
     }
-    if (error instanceof CustomerAccessError) {res.status(error.status).json({message:error.message});return;}
+    if (error instanceof CustomerAccessError || error instanceof InvoicePaymentError) {res.status(error.status).json({message:error.message});return;}
     res.status(400).json({ message: 'Không thể xử lý yêu cầu. Kiểm tra bàn, món ăn hoặc kết nối máy chủ.' });
   });
 

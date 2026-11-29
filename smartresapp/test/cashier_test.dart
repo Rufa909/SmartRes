@@ -58,6 +58,70 @@ http.Response jsonResponse(Object body, [int status = 200]) => http.Response(
 );
 
 void main() {
+  testWidgets('VietQR SePay only marks paid after the API confirms receipt', (
+    tester,
+  ) async {
+    final bill = {...invoice(), 'sepayEnabled': true};
+    const code = 'SRP0123456789ABCDEF';
+    Map<String, dynamic>? saved;
+    var checks = 0;
+    final client = MockClient((req) async {
+      if (req.url.path.endsWith('/invoice')) {
+        return jsonResponse({'invoice': bill});
+      }
+      if (req.url.path.endsWith('/sepay') && req.method == 'POST') {
+        expect(jsonDecode(req.body)['version'], bill['version']);
+        return jsonResponse({
+          'payment': {
+            'paymentCode': code,
+            'amount': 115000,
+            'bank': 'Vietcombank',
+            'account': '0010000000355',
+            'expiresAt': '2026-10-27T13:00:00Z',
+            'qrUrl': 'https://vietqr.app/img?des=$code',
+          },
+        });
+      }
+      if (req.url.path.endsWith('/sepay/$code') && req.method == 'GET') {
+        checks++;
+        if (checks == 1) return jsonResponse({'status': 'pending'});
+        return jsonResponse({
+          'status': 'paid',
+          'invoice': {
+            ...bill,
+            'paymentStatus': 'paid',
+            'paymentMethod': 'bank_transfer',
+            'paymentProvider': 'sepay',
+            'paidAt': '2026-10-27T12:30:00Z',
+          },
+        });
+      }
+      fail('Unexpected payment request: ${req.method} ${req.url.path}');
+    });
+    addTearDown(client.close);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: InvoiceDialog(
+          api: StaffApi(client: client),
+          tableId: 2,
+          onPaid: (receipt) => saved = receipt,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('VietQR SePay'));
+    await tester.pumpAndSettle();
+    expect(find.text('Thanh toán VietQR SePay'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(checks, 1);
+    expect(saved, isNull);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pumpAndSettle();
+    expect(saved?['paymentProvider'], 'sepay');
+    expect(find.text('Thanh toán VietQR SePay'), findsNothing);
+  });
+
   testWidgets('Thu ngân chọn khuyến mãi đủ điều kiện và bỏ giảm giá', (
     tester,
   ) async {

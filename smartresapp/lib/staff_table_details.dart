@@ -20,6 +20,7 @@ class StaffTableDetails extends StatefulWidget {
   final Map<String, dynamic> table;
   final bool autoRefresh;
   final ValueChanged<Map<String, dynamic>> onSeat, onOrder, onPayment;
+  final ValueChanged<Map<String, dynamic>>? onFinishVisit;
   const StaffTableDetails({
     super.key,
     required this.api,
@@ -27,6 +28,7 @@ class StaffTableDetails extends StatefulWidget {
     required this.onSeat,
     required this.onOrder,
     required this.onPayment,
+    this.onFinishVisit,
     this.autoRefresh = true,
   });
   @override
@@ -84,6 +86,11 @@ class _StaffTableDetailsState extends State<StaffTableDetails> {
   @override
   Widget build(BuildContext context) {
     final locked = loading || refreshing || error != null;
+    final unpaid = items.any((item) => item['paymentStatus'] != 'paid');
+    final canFinishVisit =
+        items.isNotEmpty &&
+        !unpaid &&
+        items.every((item) => item['status'] == 'served');
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
       child: Column(
@@ -191,6 +198,11 @@ class _StaffTableDetailsState extends State<StaffTableDetails> {
                                   : Colors.deepOrange,
                             ),
                           ),
+                          if (item['paymentStatus'] == 'paid')
+                            const Text(
+                              'Đã thanh toán',
+                              style: TextStyle(color: Colors.green),
+                            ),
                           if (note.isNotEmpty) Text('Ghi chú: $note'),
                           if ((item['customerNote'] as String? ?? '').trim().isNotEmpty)
                             Text('Ghi chú đơn hàng: ${item['customerNote']}'),
@@ -212,7 +224,7 @@ class _StaffTableDetailsState extends State<StaffTableDetails> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text(
-                'Tạm tính món',
+                'Tạm tính chưa thanh toán',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               Flexible(
@@ -244,11 +256,16 @@ class _StaffTableDetailsState extends State<StaffTableDetails> {
               label: const Text('Gọi thêm món'),
             ),
             OutlinedButton(
-              onPressed: locked || items.isEmpty
+              onPressed: locked || !unpaid
                   ? null
                   : () => widget.onPayment(table),
               child: const Text('Yêu cầu thanh toán'),
             ),
+            if (canFinishVisit && widget.onFinishVisit != null)
+              OutlinedButton(
+                onPressed: locked ? null : () => widget.onFinishVisit!(table),
+                child: const Text('Kết thúc lượt'),
+              ),
           ],
           if (table['status'] == 'waiting_payment')
             const Text('Bàn đang chờ thu ngân thanh toán.'),

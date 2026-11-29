@@ -11,7 +11,7 @@ SmartRes la he sinh thai nha hang tu phuc vu thong minh. He thong giam thao tac 
 - Khach quet Dynamic Table QR de mo web app theo `tableId`.
 - Xem menu, lọc danh mục, chọn khẩu phần/giá và món thêm/phụ thu riêng theo món từ `menu_item_options`, ghi chú từng món.
 - Chatbot nhan ngon ngu tu nhien va de xuat gio hang.
-- Goi mon va chon thanh toan VietQR/SEPay hoac tien mat.
+- Gọi món và yêu cầu thanh toán. Thu ngân có thể tạo VietQR SePay từ hóa đơn Flutter.
 
 ### Kitchen Display System
 
@@ -88,7 +88,7 @@ MySQL gom cac bang nen:
 - Ket noi repository voi MySQL that bang `mysql2`.
 - Them auth JWT cho staff.
 - Them giao dien CRUD menu va floor plan.
-- Tich hop webhook SEPay that.
+- Kiểm chứng webhook SePay trên Test mode và môi trường triển khai. Xem [hướng dẫn](thanh-toan-sepay.md).
 - Thay AI rule-based bang LLM API.
 - Them test cho service va API route quan trong.
 
