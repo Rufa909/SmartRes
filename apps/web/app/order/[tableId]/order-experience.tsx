@@ -165,7 +165,7 @@ export function OrderExperience({ tableId }: { tableId: string }) {
   return <CustomerAccess key={tableCode} tableCode={tableCode}>{(token,expired)=><ActiveOrderExperience tableId={tableCode} token={token} onExpired={expired} />}</CustomerAccess>;
 }
 
-function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string; token: string; onExpired: () => void }) {
+function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string; token: string; onExpired: (paid?: boolean) => void }) {
   const tableName = formatTable(tableId);
   const [category, setCategory] = useState<string>("Tất cả");
   const [query, setQuery] = useState("");
@@ -532,7 +532,7 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
         onExpired={onExpired} transferEnabled={sepay.enabled} onStartTransfer={sepay.start}
         transferPanel={sepay.payment && <CustomerPaymentPanel key={sepay.payment.paymentCode} payment={sepay.payment}
           status={sepay.status} connectionError={sepay.connectionError} onDismiss={() => {
-            if (sepay.status === 'paid' && !sepay.sessionOpen) onExpired();
+            if (sepay.status === 'paid' && !sepay.sessionOpen) onExpired(true);
             sepay.dismiss();
           }} />} />}
 

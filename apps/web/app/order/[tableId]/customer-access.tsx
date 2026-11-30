@@ -6,16 +6,22 @@ import { customerCheckoutKey } from './customer-payment';
 // QR dẫn thẳng vào thực đơn; phiên được cấp tự động phía sau giao diện.
 export function CustomerAccess({tableCode, children}: {
   tableCode: string;
-  children: (token: string, expired: () => void) => ReactNode;
+  children: (token: string, expired: (paid?: boolean) => void) => ReactNode;
 }) {
   const key=`smartres-customer:${tableCode}`;
+  const paidVisitKey=`smartres-paid-visit:${tableCode}`;
   const [token,setToken]=useState('');
   const [message,setMessage]=useState('Đang kết nối bàn...');
   const [retry,setRetry]=useState(0);
+  const [paidVisit,setPaidVisit]=useState(false);
   const ended=useRef(false);
-  function expired() {
+  function expired(paid = false) {
     ended.current=true;
-    try {sessionStorage.removeItem(key);} catch {}
+    try {
+      sessionStorage.removeItem(key);
+      if (paid) sessionStorage.setItem(paidVisitKey,'1');
+    } catch {}
+    if (paid) setPaidVisit(true);
     setToken('');
     setMessage('Lượt ăn đã kết thúc. Quét lại QR trên bàn để bắt đầu lượt mới.');
   }
@@ -40,8 +46,11 @@ export function CustomerAccess({tableCode, children}: {
             if (token) {expired();return;}
           } else throw new Error('Không kết nối được bàn. Hãy kiểm tra Wi-Fi nhà hàng.');
         }
-        // Preserve the previous payment result on refresh instead of opening a new table session.
-        try { if (sessionStorage.getItem(customerCheckoutKey(tableCode))) {expired();return;} } catch {}
+        // Refresh keeps a completed visit closed and restores any pending payment result.
+        try {
+          if (sessionStorage.getItem(paidVisitKey)) {expired(true);return;}
+          if (sessionStorage.getItem(customerCheckoutKey(tableCode))) {expired();return;}
+        } catch {}
         const response=await fetch('/api/customer/customer-sessions/join',{
           method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tableCode}),
           signal:AbortSignal.timeout(10000),
@@ -61,10 +70,14 @@ export function CustomerAccess({tableCode, children}: {
     const timer=setInterval(connect,15000);
     window.addEventListener('focus',connect);
     return () => {active=false;clearInterval(timer);window.removeEventListener('focus',connect);};
-  },[key,tableCode,retry,token]);
+  },[key,paidVisitKey,tableCode,retry,token]);
   return <>
     {message && <div role="status" className="flex flex-wrap items-center justify-center gap-3 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-      <span>{message}</span>
+      <span>{paidVisit ? 'Lượt ăn đã thanh toán và kết thúc.' : message}</span>
+      {paidVisit && <button className="font-bold underline" onClick={() => {
+        try {sessionStorage.removeItem(paidVisitKey);} catch {}
+        window.location.reload();
+      }}>Bắt đầu lượt mới</button>}
       {!ended.current && <button className="font-bold underline" onClick={()=>setRetry(n=>n+1)}>Thử kết nối lại</button>}
     </div>}
     {children(token,expired)}

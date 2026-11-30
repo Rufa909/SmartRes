@@ -182,7 +182,6 @@ export async function recordSepayTransfer(db: Pool, transfer: SepayTransfer) {
     if (outcome === 'paid' && bill) {
       const receipt = await settleInvoice(c, bill, {
         method: 'bank_transfer', cashierName: intent.cashierName, sepayTransactionId: transfer.id,
-        customerCheckout: Boolean(intent.customerSessionId),
       });
       await c.execute('UPDATE sepay_payment_intents SET receipt_id=? WHERE payment_code=?', [receipt.historyId, code]);
     } else if (!intent.receiptId && !intent.reviewReason) {

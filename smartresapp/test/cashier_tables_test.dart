@@ -11,6 +11,58 @@ import 'package:smartresapp/ready_alert.dart';
 
 void main() {
   testWidgets(
+    'VietQR của khách không báo thu ngân và hóa đơn mở phản ánh lượt đã đóng',
+    (tester) async {
+      var settled = false;
+      final client = MockClient((req) async {
+        final invoice = req.url.path.endsWith('/invoice');
+        return http.Response(
+          jsonEncode(
+            invoice
+                ? {'message': 'Hóa đơn đang tải lại'}
+                : {
+                    'tables': [
+                      {
+                        'tableId': 1,
+                        'tableCode': 'A01',
+                        'area': 'Tầng 1',
+                        'seats': 4,
+                        'guests': settled ? 0 : 1,
+                        'status': settled ? 'available' : 'waiting_payment',
+                        'hasInvoice': !settled,
+                        'paymentRequested': false,
+                      },
+                    ],
+                  },
+          ),
+          invoice ? 409 : 200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+      addTearDown(client.close);
+      await tester.pumpWidget(
+        MaterialApp(
+          home: CashierPage(api: StaffApi(client: client)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Xem yêu cầu'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('cashier-table-1')));
+      await tester.pumpAndSettle();
+      settled = true;
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Lượt bàn này đã kết thúc'), findsOneWidget);
+      expect(find.text('Hóa đơn đang tải lại'), findsNothing);
+      expect(find.text('Xác nhận thanh toán'), findsNothing);
+      await tester.tap(find.text('Đóng'));
+      await tester.pumpAndSettle();
+      expect(find.text('Trống'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
+
+  testWidgets(
     'Yêu cầu mới hiện thông báo, chuông mở đúng bàn và hết thông báo sau thanh toán',
     (tester) async {
       var waiting = false;
@@ -159,7 +211,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('cashier-table-2')));
       await tester.pumpAndSettle();
       expect(
-        find.text('Bàn chưa có món gọi, chưa có hóa đơn thanh toán.'),
+        find.text('Bàn hiện không có hóa đơn cần thanh toán.'),
         findsOneWidget,
       );
       expect(invoiceRequests, 0);

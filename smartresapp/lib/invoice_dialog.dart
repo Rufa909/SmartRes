@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 
 import 'invoice_document.dart';
 import 'invoice_editor.dart';
@@ -13,6 +14,7 @@ class InvoiceDialog extends StatefulWidget {
   final Map<String, dynamic>? tableInfo;
   final void Function(Map<String, dynamic>) onPaid;
   final VoidCallback? onUpdated;
+  final ValueListenable<bool>? closedExternally;
   const InvoiceDialog({
     super.key,
     required this.api,
@@ -21,6 +23,7 @@ class InvoiceDialog extends StatefulWidget {
     this.receipt,
     this.tableInfo,
     this.onUpdated,
+    this.closedExternally,
   });
 
   @override
@@ -42,6 +45,10 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
   bool discountExpanded = false;
   String? discountInputError;
   Map<String, dynamic>? foundDiscount;
+
+  bool get isClosedExternally => widget.closedExternally?.value == true;
+
+  void updateExternalStatus() => setState(() {});
 
   Future<void> searchCode() async {
     if (busy) return;
@@ -76,6 +83,7 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
   @override
   void initState() {
     super.initState();
+    widget.closedExternally?.addListener(updateExternalStatus);
     invoice = widget.receipt;
     if (invoice != null) syncDiscount(invoice!);
     if (invoice == null) load();
@@ -93,11 +101,13 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
       }
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
+      widget.onUpdated?.call();
     }
   }
 
   @override
   void dispose() {
+    widget.closedExternally?.removeListener(updateExternalStatus);
     percentage.dispose();
     voucher.dispose();
     super.dispose();
@@ -243,14 +253,14 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
   }
 
   Future<void> pay({bool viaSepay = false}) async {
-    if (busy) return;
+    if (busy || isClosedExternally) return;
     setState(() {
       busy = true;
       error = null;
     });
     try {
       final latest = await widget.api.invoice(widget.tableId);
-      if (!mounted) return;
+      if (!mounted || isClosedExternally) return;
       final changed = latest['version'] != invoice!['version'];
       setState(() {
         invoice = latest;
@@ -315,7 +325,7 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
             ],
           ),
         );
-        if (confirmed != true || !mounted) return;
+        if (confirmed != true || !mounted || isClosedExternally) return;
       }
       if (viaSepay) {
         final payment = await widget.api.createSepayPayment(
@@ -352,6 +362,7 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
       if (mounted) setState(() => invoice = receipt);
     } catch (e) {
       if (mounted) setState(() => error = e.toString());
+      widget.onUpdated?.call();
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -628,6 +639,20 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
   Widget build(BuildContext context) {
     final bill = invoice;
     final paid = bill?['paymentStatus'] == 'paid';
+    if (isClosedExternally && !paid) {
+      return AlertDialog(
+        title: Text('Bàn ${widget.tableInfo?['tableCode'] ?? ''}'.trim()),
+        content: const Text(
+          'Lượt bàn này đã kết thúc. Bạn có thể xem hóa đơn đã thanh toán trong Lịch sử.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Đóng'),
+          ),
+        ],
+      );
+    }
     final pending = (bill?['pendingItems'] as num?)?.toInt() ?? 0;
     return PopScope(
       canPop: !busy,

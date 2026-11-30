@@ -5,7 +5,7 @@
 1. Khách quét QR của bàn, chọn món và bấm **Xác nhận gọi món** trong giỏ hàng để gửi đơn.
 2. Khách mở **Đơn của tôi**. Chọn **Thanh toán tiền mặt** để gửi yêu cầu đến nhân viên, hoặc chọn **Thanh toán chuyển khoản** để xem VietQR ngay tại đây.
 3. VietQR hiển thị số tiền còn phải trả của cả bàn sau giảm giá và nội dung chuyển khoản. QR có hiệu lực 15 phút trong SmartRes. Bấm tạo lại khi hóa đơn và cấu hình giữ nguyên sẽ trả cùng mã còn hạn.
-4. Màn hình thanh toán kiểm tra trạng thái mỗi 3 giây và báo thành công khi SmartRes nhận và đối chiếu webhook. Nếu khách trả trước, bếp và nhân viên vẫn thấy món cần làm hoặc phục vụ. Bàn tiếp tục phục vụ khách. Khi khách đã rời bàn và tất cả món đã được phục vụ, nhân viên có thể bấm **Kết thúc lượt** trong chi tiết bàn.
+4. Màn hình thanh toán kiểm tra trạng thái mỗi 3 giây. Khi SmartRes xác nhận tiền vào, lượt bàn tự kết thúc. Món chưa phục vụ vẫn nằm trong danh sách công việc của bếp và nhân viên.
 
 Thu ngân hoặc quản lý cũng có thể mở hóa đơn và bấm **VietQR SePay** khi cần hỗ trợ tại quầy.
 
@@ -21,7 +21,7 @@ Thu ngân hoặc quản lý cũng có thể mở hóa đơn và bấm **VietQR S
 
 SmartRes đối chiếu chữ ký trên body gốc, thời điểm ký trong 5 phút, giao dịch tiền vào, mã chuyển khoản, tài khoản nhận và đúng toàn bộ số tiền. Hóa đơn phải khớp phiên bản khi tạo QR. Mỗi ID giao dịch chỉ được ghi một lần. Webhook hợp lệ với giao dịch không thuộc SmartRes được xác nhận đã nhận nhưng không chốt hóa đơn nào.
 
-Khi giao dịch khớp, cùng một transaction MySQL lưu biên nhận, đánh dấu đơn đã trả và ghi nhận lượt dùng mã giảm giá nếu có. Với hóa đơn đã phục vụ xong, SmartRes trả bàn về trạng thái trống và thu hồi phiên gọi món. Khách vẫn xem được kết quả thanh toán trong phiên trình duyệt đó. Báo cáo ghi phương thức **Chuyển khoản**. Snapshot có trường `paymentProvider: sepay` và ID giao dịch SePay.
+Khi giao dịch khớp, cùng một transaction MySQL lưu biên nhận, đánh dấu đơn đã trả, ghi nhận lượt dùng mã giảm giá nếu có, trả bàn về trạng thái trống và thu hồi phiên gọi món. Khách vẫn xem được kết quả thanh toán trong phiên trình duyệt đó. Báo cáo ghi phương thức **Chuyển khoản**. Snapshot có trường `paymentProvider: sepay` và ID giao dịch SePay.
 
 Nếu thông tin lệch, QR hết hạn, hoặc hóa đơn đã được chốt hay chỉnh sửa, thu ngân sẽ thấy yêu cầu đối soát. So mã chuyển khoản và số tiền với giao dịch trong SePay. Bảng `sepay_transactions` lưu ID giao dịch, mã QR, số tiền và kết quả xử lý để tra cứu khi cần. Nếu đã hiển thị QR hoặc khách đã chuyển, kiểm tra SePay trước khi yêu cầu chuyển lần nữa hoặc xác nhận thủ công. Hạn 15 phút chỉ chặn SmartRes tự chốt, ảnh QR cũ vẫn có thể chuyển tiền vào ngân hàng.
 

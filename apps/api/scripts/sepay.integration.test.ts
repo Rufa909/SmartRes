@@ -223,6 +223,15 @@ test('SePay QR, signed webhook, receipt and review outcomes against MySQL', asyn
     const latest = `${checkout}/${payment.paymentCode}`;
     assert.deepEqual(await (await customer(latest, customerToken)).json(), {status:'pending'});
     assert.equal((await customer(latest, otherCustomer)).status, 401);
+    const cashierTable = async () => {
+      const response = await staff('cashier/tables');
+      assert.equal(response.status, 200);
+      const { tables } = await response.json() as {
+        tables: Array<{tableId:number;status:string;hasInvoice:boolean;paymentRequested:boolean}>;
+      };
+      return tables.find(table => table.tableId === 8)!;
+    };
+    assert.equal((await cashierTable()).paymentRequested, false);
 
     const replayed = await customer('orders', customerToken, order);
     assert.equal(replayed.status, 201);
@@ -231,16 +240,17 @@ test('SePay QR, signed webhook, receipt and review outcomes against MySQL', asyn
     const [orders] = await db.query<RowDataPacket[]>('SELECT COUNT(*) AS count FROM orders WHERE table_id=8');
     assert.equal(orders[0].count, 2);
     assert.equal((await webhook(payment.paymentCode, 110, {transferAmount:120000})).status, 200);
-    assert.deepEqual(await (await customer(latest, customerToken)).json(), {status:'paid',amount:120000,sessionOpen:true});
-    assert.equal((await customer('customer-sessions/check/S8', customerToken)).status, 200);
-    assert.equal((await staff('tables/8/finish-visit', {}, staffToken)).status, 409);
+    assert.equal((await customer('customer-sessions/check/S8', customerToken)).status, 401);
+    assert.deepEqual(await (await customer(latest, customerToken)).json(), {status:'paid',amount:120000,sessionOpen:false});
+    const { status: tableStatus, hasInvoice, paymentRequested } = await cashierTable();
+    assert.deepEqual({tableStatus,hasInvoice,paymentRequested}, {tableStatus:'available',hasInvoice:false,paymentRequested:false});
     const response = await staff('snapshot', undefined, kitchenToken);
     assert.equal(response.status, 200);
     const snapshot = await response.json() as {
       tables: Array<{code:string;status:string}>;
       items: Array<{id:number;orderCode:string}>;
     };
-    assert.equal(snapshot.tables.find(table => table.code === 'S8')?.status, 'dining');
+    assert.equal(snapshot.tables.find(table => table.code === 'S8')?.status, 'available');
     const item = snapshot.items.find(item => item.orderCode === sent.orderCode);
     assert.ok(item);
     const details = await staff('tables/8/details', undefined, staffToken);
@@ -249,9 +259,6 @@ test('SePay QR, signed webhook, receipt and review outcomes against MySQL', asyn
     assert.equal((await staff(`items/${item.id}/kitchen`, {status:'cooking'}, kitchenToken)).status, 200);
     assert.equal((await staff(`items/${item.id}/kitchen`, {status:'completed'}, kitchenToken)).status, 200);
     assert.equal((await staff(`items/${item.id}/serve`, {}, staffToken)).status, 200);
-    assert.equal((await staff('tables/8/finish-visit', {}, staffToken)).status, 200);
-    assert.equal((await customer('customer-sessions/check/S8', customerToken)).status, 401);
-    assert.deepEqual(await (await customer(latest, customerToken)).json(), {status:'paid',amount:120000,sessionOpen:false});
     const { token: nextCustomer } = await joinDiningSession(db, 'S8');
     assert.equal((await customer(latest, nextCustomer)).status, 401);
   });

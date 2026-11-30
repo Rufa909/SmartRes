@@ -52,12 +52,18 @@ export async function hasUnservedPrepaidItems(c: PoolConnection, tableId: number
   return items.length > 0;
 }
 
+// Alias o is the order in the fulfillment query. The receipt identifies every order paid together.
+export const paidByCustomerSepay = `EXISTS (
+  SELECT 1 FROM cashier_invoices h JOIN sepay_payment_intents p ON p.receipt_id=h.id
+  WHERE h.table_id=o.table_id AND h.paid_at=o.paid_at AND p.customer_session_id IS NOT NULL
+    AND JSON_CONTAINS(h.snapshot, JSON_QUOTE(o.order_code), '$.orderCodes')
+)`;
+
 export async function settleInvoice(c: PoolConnection, bill: NonNullable<Awaited<ReturnType<typeof readLockedPaymentInvoice>>>, payment: {
-  method: 'cash' | 'bank_transfer' | 'card'; cashierName: string; sepayTransactionId?: string; customerCheckout?: boolean;
+  method: 'cash' | 'bank_transfer' | 'card'; cashierName: string; sepayTransactionId?: string;
 }) {
   const { invoice, firstOrderId } = bill;
   const { tableId } = invoice;
-  const keepDining = (payment.customerCheckout && invoice.pendingItems > 0) || await hasUnservedPrepaidItems(c, tableId);
   await redeemInvoiceDiscountCode(c, firstOrderId, invoice.subtotalAmount, invoice.invoiceCode);
   await c.execute(`UPDATE orders SET payment_status='paid',payment_method=?,paid_at=CURRENT_TIMESTAMP
     WHERE table_id=? AND payment_status='unpaid' AND status<>'cancelled'`, [payment.method, tableId]);
@@ -72,7 +78,6 @@ export async function settleInvoice(c: PoolConnection, bill: NonNullable<Awaited
     (invoice_code,table_id,table_code,total_amount,payment_method,paid_at,cashier_name,snapshot)
     VALUES(?,?,?,?,?,?,?,?)`, [invoice.invoiceCode, tableId, invoice.tableCode, invoice.totalAmount,
     payment.method, paidRows[0].paid_at, payment.cashierName, JSON.stringify(receipt)]);
-  if (keepDining) await c.execute("UPDATE restaurant_tables SET status='dining' WHERE id=?", [tableId]);
-  else await finishDiningSession(c, tableId);
+  await finishDiningSession(c, tableId);
   return { ...receipt, historyId: saved.insertId };
 }

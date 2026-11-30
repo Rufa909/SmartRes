@@ -17,7 +17,7 @@ import {UserManagementError,createUserInput,updateUserInput,resetPasswordInput,d
 import {createChatbotRouter} from './routes/chatbot.routes.js';
 import {MenuRepository} from './repositories/menu.repository.js';
 import {env} from './config/env.js';
-import { finishDiningSession, hasUnservedPrepaidItems, InvoicePaymentError, lockPaymentTable, readLockedPaymentInvoice, settleInvoice, validatePaymentInvoice } from './invoice-payment.js';
+import { finishDiningSession, hasUnservedPrepaidItems, InvoicePaymentError, lockPaymentTable, paidByCustomerSepay, readLockedPaymentInvoice, settleInvoice, validatePaymentInvoice } from './invoice-payment.js';
 import { createSepayPayment, readSepayPayment, sepayConfig, sepayPaymentCode } from './sepay.js';
 
 class ApiError extends Error { constructor(public status: number, message: string) { super(message); } }
@@ -166,7 +166,8 @@ export function createStaffApp(db: Pool, sepay = sepayConfig(env.SEPAY_WEBHOOK_S
         FROM order_items i JOIN orders o ON o.id=i.order_id JOIN restaurant_tables t ON t.id=o.table_id
         LEFT JOIN dining_sessions s ON ${orderDiningSessionMatch}
         WHERE o.status <> 'cancelled' AND (o.payment_status='unpaid'
-          OR (s.id IS NOT NULL AND s.revoked_at IS NULL AND i.status<>'served')) ORDER BY i.id DESC`);
+          OR (o.payment_status='paid' AND i.status<>'served'
+            AND ((s.id IS NOT NULL AND s.revoked_at IS NULL) OR ${paidByCustomerSepay}))) ORDER BY i.id DESC`);
       const [supportRequests]=await c.query<RowDataPacket[]>(`SELECT r.id,t.code AS tableCode,t.name AS tableName,r.requested_at AS requestedAt,
         r.payment_order_id IS NOT NULL AS cashPayment
         FROM customer_service_requests r JOIN restaurant_tables t ON t.id=r.table_id
@@ -256,10 +257,18 @@ export function createStaffApp(db: Pool, sepay = sepayConfig(env.SEPAY_WEBHOOK_S
   }));
   app.get('/api/staff/cashier/tables', requireRole('staff','cashier','manager'), route(async (_req,res) => {
     const [tables] = await db.query<RowDataPacket[]>(`SELECT t.id AS tableId,t.code AS tableCode,t.area,t.seats,t.guests,t.status,
-      t.seated_at AS openedAt,EXISTS(SELECT 1 FROM orders o WHERE o.table_id=t.id
-        AND o.payment_status='unpaid' AND o.status<>'cancelled') AS hasInvoice
-      FROM restaurant_tables t WHERE t.status<>'disabled' ORDER BY t.code`);
-    res.json({tables:tables.map(t=>({...t,tableId:Number(t.tableId),seats:Number(t.seats),guests:Number(t.guests),hasInvoice:Boolean(t.hasInvoice)}))});
+      t.seated_at AS openedAt,bill.firstOrderId IS NOT NULL AS hasInvoice,
+      t.status='waiting_payment' AND bill.firstOrderId IS NOT NULL AND (
+        NOT EXISTS(SELECT 1 FROM sepay_payment_intents p WHERE p.first_order_id=bill.firstOrderId
+          AND p.customer_session_id IS NOT NULL AND p.receipt_id IS NULL AND p.review_reason IS NULL AND p.expires_at>NOW())
+        OR EXISTS(SELECT 1 FROM customer_service_requests r WHERE r.payment_order_id=bill.firstOrderId AND r.table_id=t.id)
+      ) AS paymentRequested
+      FROM restaurant_tables t LEFT JOIN (
+        SELECT table_id,MIN(id) AS firstOrderId FROM orders
+        WHERE payment_status='unpaid' AND status<>'cancelled' GROUP BY table_id
+      ) bill ON bill.table_id=t.id WHERE t.status<>'disabled' ORDER BY t.code`);
+    res.json({tables:tables.map(t=>({...t,tableId:Number(t.tableId),seats:Number(t.seats),guests:Number(t.guests),
+      hasInvoice:Boolean(t.hasInvoice),paymentRequested:Boolean(t.paymentRequested)}))});
   }));
   app.get('/api/staff/cashier', requireRole('staff','cashier','manager'), route(async (_req,res) => {
     const c=await db.getConnection();
@@ -495,11 +504,13 @@ export function createStaffApp(db: Pool, sepay = sepayConfig(env.SEPAY_WEBHOOK_S
         i.cooking_started_at=IF(?='cooking',COALESCE(i.cooking_started_at,CURRENT_TIMESTAMP),i.cooking_started_at),
         i.completed_at=IF(?='completed',COALESCE(i.completed_at,CURRENT_TIMESTAMP),i.completed_at)
       WHERE i.id=? AND i.status=? AND o.status<>'cancelled'
-      AND (o.payment_status='unpaid' OR (s.id IS NOT NULL AND s.revoked_at IS NULL))`,[status,status,status,itemId,previous]);
+      AND (o.payment_status='unpaid' OR (o.payment_status='paid'
+        AND ((s.id IS NOT NULL AND s.revoked_at IS NULL) OR ${paidByCustomerSepay})))`,[status,status,status,itemId,previous]);
     if(!result.affectedRows) {
       const [rows]=await db.query<RowDataPacket[]>(`SELECT i.status FROM order_items i JOIN orders o ON o.id=i.order_id
         LEFT JOIN dining_sessions s ON ${orderDiningSessionMatch} WHERE i.id=? AND o.status<>'cancelled'
-        AND (o.payment_status='unpaid' OR (s.id IS NOT NULL AND s.revoked_at IS NULL))`,[itemId]);
+        AND (o.payment_status='unpaid' OR (o.payment_status='paid'
+          AND ((s.id IS NOT NULL AND s.revoked_at IS NULL) OR ${paidByCustomerSepay})))`,[itemId]);
       if(rows[0]?.status!==status) throw new ApiError(409,'Món đã đổi trạng thái hoặc chưa tới bước này. Hãy tải lại danh sách.');
     }
     res.json({ok:true,status});
