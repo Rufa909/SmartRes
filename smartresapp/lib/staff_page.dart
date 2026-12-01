@@ -14,7 +14,7 @@ import 'staff_menu_chatbot.dart';
 
 import 'package:flutter/services.dart';
 
-const staffGreen = brandOrange;
+const staffGreen = brandBlueDark;
 String staffMoney(num value) =>
     '${value.toInt().toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]}.')} đ';
 String itemStatus(String s) => switch (s) {
@@ -319,7 +319,7 @@ class _StaffPageState extends State<StaffPage> {
           if (busy) const LinearProgressIndicator(),
           if (supportRequests.isNotEmpty)
             MaterialBanner(
-              backgroundColor: const Color(0xFFFFF1D9),
+              backgroundColor: const Color(0xFFEAF2F8),
               content: Text(
                 'Khách bàn ${supportRequests.map((request) => request['tableCode']).toSet().join(', ')} đang cần hỗ trợ.',
               ),
@@ -336,7 +336,7 @@ class _StaffPageState extends State<StaffPage> {
             ),
           if (alertMessage != null && ready.isNotEmpty)
             MaterialBanner(
-              backgroundColor: const Color(0xFFFFEEE9),
+              backgroundColor: const Color(0xFFE6F0F8),
               content: Text(alertMessage!),
               leading: const Icon(Icons.room_service, color: brandOrange),
               actions: [
@@ -412,7 +412,7 @@ class _StaffPageState extends State<StaffPage> {
         Text(
           error == null ? '● Đã kết nối dữ liệu' : '● Mất kết nối',
           style: TextStyle(
-            color: error == null ? staffGreen : Colors.red,
+            color: error == null ? const Color(0xFF23886B) : Colors.red,
             fontSize: 12,
           ),
         ),
@@ -430,7 +430,7 @@ class _StaffPageState extends State<StaffPage> {
         if (ready.isNotEmpty) ...[
           const SizedBox(height: 18),
           Card(
-            color: const Color(0xFFFFF1D9),
+            color: const Color(0xFFE7F4EF),
             child: ListTile(
               onTap: () => setState(() => tab = 1),
               leading: const Icon(Icons.room_service),
@@ -492,7 +492,7 @@ class _StaffPageState extends State<StaffPage> {
               physics: const NeverScrollableScrollPhysics(),
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: size.maxWidth > 650 ? 4 : 2,
-                mainAxisExtent: 158,
+                mainAxisExtent: 172,
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 12,
               ),
@@ -534,11 +534,24 @@ class _StaffPageState extends State<StaffPage> {
                             ],
                           ),
                           const SizedBox(height: 10),
-                          Text(
-                            tableStatus(t['status'] as String),
-                            style: TextStyle(
-                              color: color,
-                              fontWeight: FontWeight.w600,
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              color: color.withValues(alpha: .10),
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              child: Text(
+                                tableStatus(t['status'] as String),
+                                style: TextStyle(
+                                  color: color,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12,
+                                ),
+                              ),
                             ),
                           ),
                           const Spacer(),
@@ -592,54 +605,54 @@ class _StaffPageState extends State<StaffPage> {
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (sheetContext) => FractionallySizedBox(
-      heightFactor: .85,
-      child: SafeArea(
-        child: StaffTableDetails(
-          api: api,
-          table: t,
-          autoRefresh: widget.autoRefresh,
-          onSeat: (table) {
-            Navigator.pop(sheetContext);
-            seatTable(table);
-          },
-          onOrder: (table) {
-            Navigator.pop(sheetContext);
-            chooseDish(table);
-          },
-          onPayment: (table) {
-            Navigator.pop(sheetContext);
-            mutate(
-              () => api.payment(table['id'] as int),
-              'Đã gửi yêu cầu thanh toán.',
-            );
-          },
-          onFinishVisit: (table) async {
-            final confirmed = await showDialog<bool>(
-              context: sheetContext,
-              builder: (dialogContext) => AlertDialog(
-                title: Text('Kết thúc lượt bàn ${table['code']}?'),
-                content: const Text('Xác nhận khách đã rời bàn.'),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(dialogContext, false),
-                    child: const Text('Quay lại'),
-                  ),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(dialogContext, true),
-                    child: const Text('Kết thúc lượt'),
-                  ),
-                ],
-              ),
-            );
-            if (confirmed != true || !sheetContext.mounted) return;
-            Navigator.pop(sheetContext);
-            await mutate(
-              () => api.finishVisit(table['id'] as int),
-              'Đã kết thúc lượt.',
-            );
-          },
-        ),
+    constraints: BoxConstraints(
+      maxHeight: MediaQuery.sizeOf(context).height * .92,
+    ),
+    builder: (sheetContext) => SafeArea(
+      child: StaffTableDetails(
+        api: api,
+        table: t,
+        autoRefresh: widget.autoRefresh,
+        onSeat: (table) {
+          Navigator.pop(sheetContext);
+          seatTable(table);
+        },
+        onOrder: (table) {
+          Navigator.pop(sheetContext);
+          chooseDish(table);
+        },
+        onPayment: (table) {
+          Navigator.pop(sheetContext);
+          mutate(
+            () => api.payment(table['id'] as int),
+            'Đã gửi yêu cầu thanh toán.',
+          );
+        },
+        onFinishVisit: (table) async {
+          final confirmed = await showDialog<bool>(
+            context: sheetContext,
+            builder: (dialogContext) => AlertDialog(
+              title: Text('Kết thúc lượt bàn ${table['code']}?'),
+              content: const Text('Xác nhận khách đã rời bàn.'),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(dialogContext, false),
+                  child: const Text('Quay lại'),
+                ),
+                FilledButton(
+                  onPressed: () => Navigator.pop(dialogContext, true),
+                  child: const Text('Kết thúc lượt'),
+                ),
+              ],
+            ),
+          );
+          if (confirmed != true || !sheetContext.mounted) return;
+          Navigator.pop(sheetContext);
+          await mutate(
+            () => api.finishVisit(table['id'] as int),
+            'Đã kết thúc lượt.',
+          );
+        },
       ),
     ),
   );

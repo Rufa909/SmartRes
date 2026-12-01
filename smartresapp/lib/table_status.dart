@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'restaurant_theme.dart';
-
 String tableStatus(String status) => switch (status) {
   'available' => 'Trống',
   'dining' => 'Đang phục vụ',
@@ -10,7 +8,8 @@ String tableStatus(String status) => switch (status) {
 };
 
 Color tableStatusColor(String status) => switch (status) {
-  'available' => brandOrange,
-  'waiting_payment' => const Color(0xFFB06B16),
-  _ => const Color(0xFF3665AC),
+  'available' => const Color(0xFF16794B),
+  'waiting_payment' => const Color(0xFF9A5700),
+  'dining' => const Color(0xFF2458A6),
+  _ => const Color(0xFF667085),
 };

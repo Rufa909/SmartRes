@@ -32,10 +32,14 @@ class _CashierPageState extends State<CashierPage> {
   ({String key, int tableId, ValueNotifier<bool> closed})? openInvoice;
   String requestKey(Map<String, dynamic> table) =>
       '${table['tableId']}:${table['openedAt']}';
-  List<Map<String, dynamic>> get paymentRequests =>
-      tables.where((t) =>
-        t['status'] == 'waiting_payment' && t['hasInvoice'] == true &&
-        t['paymentRequested'] != false).toList();
+  List<Map<String, dynamic>> get paymentRequests => tables
+      .where(
+        (t) =>
+            t['status'] == 'waiting_payment' &&
+            t['hasInvoice'] == true &&
+            t['paymentRequested'] != false,
+      )
+      .toList();
 
   @override
   void initState() {
@@ -70,11 +74,13 @@ class _CashierPageState extends State<CashierPage> {
         loading = false;
       });
       if (openInvoice case final viewing?) {
-        final stillOpen = tables.any((t) =>
-          t['tableId'] == viewing.tableId &&
-          requestKey(t) == viewing.key &&
-          t['status'] != 'available' &&
-          t['hasInvoice'] == true);
+        final stillOpen = tables.any(
+          (t) =>
+              t['tableId'] == viewing.tableId &&
+              requestKey(t) == viewing.key &&
+              t['status'] != 'available' &&
+              t['hasInvoice'] == true,
+        );
         if (!stillOpen) viewing.closed.value = true;
       }
       final currentRequests = paymentRequests.map(requestKey).toSet();
@@ -98,12 +104,14 @@ class _CashierPageState extends State<CashierPage> {
         );
         paymentNotice = notice;
         notifiedRequests = incoming.map(requestKey).toSet();
-        unawaited(notice.closed.then((_) {
-          if (identical(paymentNotice, notice)) {
-            paymentNotice = null;
-            notifiedRequests = {};
-          }
-        }));
+        unawaited(
+          notice.closed.then((_) {
+            if (identical(paymentNotice, notice)) {
+              paymentNotice = null;
+              notifiedRequests = {};
+            }
+          }),
+        );
       }
     } catch (e) {
       if (mounted) {
@@ -160,8 +168,7 @@ class _CashierPageState extends State<CashierPage> {
                 title: Text('Bàn ${table['tableCode']}'),
                 subtitle: Text('${table['area']} · ${table['guests']} khách'),
                 trailing: const Icon(Icons.chevron_right),
-                onTap: () =>
-                    Navigator.pop(sheetContext, requestKey(table)),
+                onTap: () => Navigator.pop(sheetContext, requestKey(table)),
               ),
           ],
         ),
@@ -174,9 +181,9 @@ class _CashierPageState extends State<CashierPage> {
     if (current.isNotEmpty) {
       await openTable(current.first);
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('Bàn này đã hết yêu cầu thanh toán.'),
-      ));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Bàn này đã hết yêu cầu thanh toán.')),
+      );
     }
   }
 
@@ -286,7 +293,7 @@ class _CashierPageState extends State<CashierPage> {
             : PreferredSize(
                 preferredSize: const Size.fromHeight(84),
                 child: MaterialBanner(
-                  backgroundColor: const Color(0xFFFFF1D9),
+                  backgroundColor: const Color(0xFFEAF2F8),
                   leading: const Icon(
                     Icons.notifications_active_outlined,
                     color: brandOrange,
@@ -412,7 +419,7 @@ class _CashierPageState extends State<CashierPage> {
                             gridDelegate:
                                 SliverGridDelegateWithFixedCrossAxisCount(
                                   crossAxisCount: size.maxWidth > 650 ? 4 : 2,
-                                  mainAxisExtent: 158,
+                                  mainAxisExtent: 172,
                                   crossAxisSpacing: 12,
                                   mainAxisSpacing: 12,
                                 ),
@@ -462,13 +469,28 @@ class _CashierPageState extends State<CashierPage> {
                                           ],
                                         ),
                                         const SizedBox(height: 10),
-                                        Text(
-                                          tableStatus(
-                                            table['status'] as String,
+                                        DecoratedBox(
+                                          decoration: BoxDecoration(
+                                            color: color.withValues(alpha: .10),
+                                            borderRadius: BorderRadius.circular(
+                                              20,
+                                            ),
                                           ),
-                                          style: TextStyle(
-                                            color: color,
-                                            fontWeight: FontWeight.w600,
+                                          child: Padding(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 6,
+                                            ),
+                                            child: Text(
+                                              tableStatus(
+                                                table['status'] as String,
+                                              ),
+                                              style: TextStyle(
+                                                color: color,
+                                                fontWeight: FontWeight.w700,
+                                                fontSize: 12,
+                                              ),
+                                            ),
                                           ),
                                         ),
                                         const Spacer(),

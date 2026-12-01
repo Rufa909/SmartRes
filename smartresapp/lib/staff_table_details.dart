@@ -91,186 +91,342 @@ class _StaffTableDetailsState extends State<StaffTableDetails> {
         items.isNotEmpty &&
         !unpaid &&
         items.every((item) => item['status'] == 'served');
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final listMaxHeight = constraints.maxHeight.isFinite
+            ? (constraints.maxHeight * .34).clamp(120.0, 320.0).toDouble()
+            : 280.0;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                child: Text(
-                  'Bàn ${table['code']}',
-                  style: const TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Tải lại chi tiết bàn',
-                onPressed: refreshing ? null : refresh,
-                icon: const Icon(Icons.refresh),
-              ),
-              IconButton(
-                tooltip: 'Đóng chi tiết bàn',
-                onPressed: () => Navigator.pop(context),
-                icon: const Icon(Icons.close),
-              ),
-            ],
-          ),
-          Text(
-            '${tableStatus(table['status'] as String)} · ${table['area']} · ${table['guests']} khách',
-          ),
-          if (refreshing && !loading) const LinearProgressIndicator(),
-          if (error != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
-              child: Column(
+              Row(
                 children: [
-                  Text(error!, style: const TextStyle(color: Colors.red)),
-                  if (items.isNotEmpty)
-                    const Text('Dữ liệu bên dưới có thể đã cũ.'),
-                  TextButton(
+                  Expanded(
+                    child: Text(
+                      'Bàn ${table['code']}',
+                      style: const TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Tải lại chi tiết bàn',
                     onPressed: refreshing ? null : refresh,
-                    child: const Text('Thử lại'),
+                    icon: const Icon(Icons.refresh),
+                  ),
+                  IconButton(
+                    tooltip: 'Đóng chi tiết bàn',
+                    onPressed: () => Navigator.pop(context),
+                    icon: const Icon(Icons.close),
                   ),
                 ],
               ),
-            ),
-          const SizedBox(height: 12),
-          Text(
-            'Món đã gọi (${items.fold<int>(0, (sum, item) => sum + (item['quantity'] as num).toInt())} phần)',
-            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 8),
-          Expanded(
-            child: loading
-                ? const Center(child: CircularProgressIndicator())
-                : items.isEmpty
-                ? Center(
-                    child: Text(
-                      error != null
-                          ? 'Chưa tải được danh sách món.'
-                          : table['status'] == 'available'
-                          ? 'Bàn trống, chưa có món đã gọi.'
-                          : 'Bàn chưa gọi món.',
-                    ),
-                  )
-                : ListView.separated(
-                    itemCount: items.length,
-                    separatorBuilder: (_, _) => const Divider(height: 18),
-                    itemBuilder: (_, index) {
-                      final item = items[index];
-                      final note = (item['note'] as String? ?? '').trim();
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            item['name'] as String,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Wrap(
-                            spacing: 12,
-                            runSpacing: 4,
+              Text(
+                '${tableStatus(table['status'] as String)} · ${table['area']} · ${table['guests']} khách',
+              ),
+              if (refreshing && !loading) const LinearProgressIndicator(),
+              if (error != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Column(
+                    children: [
+                      Text(error!, style: const TextStyle(color: Colors.red)),
+                      if (items.isNotEmpty)
+                        const Text('Dữ liệu bên dưới có thể đã cũ.'),
+                      TextButton(
+                        onPressed: refreshing ? null : refresh,
+                        child: const Text('Thử lại'),
+                      ),
+                    ],
+                  ),
+                ),
+              const SizedBox(height: 12),
+              Text(
+                'Món đã gọi (${items.fold<int>(0, (sum, item) => sum + (item['quantity'] as num).toInt())} phần)',
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: listMaxHeight),
+                child: loading
+                    ? const SizedBox(
+                        height: 96,
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    : items.isEmpty
+                    ? SizedBox(
+                        height: 92,
+                        child: Center(
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
                             children: [
-                              Text(
-                                '${item['quantity']} × ${_money(item['unitPrice'] as num)}',
+                              const Icon(
+                                Icons.receipt_long_outlined,
+                                color: Color(0xFF8B96A3),
+                                size: 25,
                               ),
+                              const SizedBox(height: 6),
                               Text(
-                                _money(item['lineTotal'] as num),
+                                error != null
+                                    ? 'Chưa tải được danh sách món.'
+                                    : table['status'] == 'available'
+                                    ? 'Bàn trống, chưa có món đã gọi.'
+                                    : 'Bàn chưa gọi món.',
                                 style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF68717D),
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 4),
-                          Text(
-                            _itemStatus(item['status'] as String),
-                            style: TextStyle(
-                              color: item['status'] == 'served'
-                                  ? Colors.green
-                                  : Colors.deepOrange,
-                            ),
-                          ),
-                          if (item['paymentStatus'] == 'paid')
-                            const Text(
-                              'Đã thanh toán',
-                              style: TextStyle(color: Colors.green),
-                            ),
-                          if (note.isNotEmpty) Text('Ghi chú: $note'),
-                          if ((item['customerNote'] as String? ?? '').trim().isNotEmpty)
-                            Text('Ghi chú đơn hàng: ${item['customerNote']}'),
-                          if (item['orderCode'] != null)
-                            Text(
-                              'Đơn ${item['orderCode']}',
-                              style: const TextStyle(
-                                fontSize: 11,
-                                color: Colors.black54,
+                        ),
+                      )
+                    : ListView.separated(
+                        shrinkWrap: true,
+                        physics: const ClampingScrollPhysics(),
+                        itemCount: items.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (_, index) {
+                          final item = items[index];
+                          final note = (item['note'] as String? ?? '').trim();
+                          final status = item['status'] as String;
+                          final served = status == 'served';
+                          return Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: const Color(0xFFE3EAF0),
                               ),
                             ),
-                        ],
-                      );
-                    },
-                  ),
-          ),
-          const Divider(),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                'Tạm tính chưa thanh toán',
-                style: TextStyle(fontWeight: FontWeight.bold),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        item['name'] as String,
+                                        style: const TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 12),
+                                    Text(
+                                      _money(item['lineTotal'] as num),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w800,
+                                        color: Color(0xFF294E6C),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${item['quantity']} × ${_money(item['unitPrice'] as num)}',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Color(0xFF68717D),
+                                  ),
+                                ),
+                                const SizedBox(height: 9),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 9,
+                                        vertical: 5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: served
+                                            ? const Color(0xFFE7F4EF)
+                                            : const Color(0xFFFFF4E5),
+                                        borderRadius: BorderRadius.circular(
+                                          999,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        _itemStatus(status),
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: served
+                                              ? const Color(0xFF176B5B)
+                                              : const Color(0xFF8A5A14),
+                                        ),
+                                      ),
+                                    ),
+                                    if (item['paymentStatus'] == 'paid')
+                                      const Text(
+                                        'Đã thanh toán',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          color: Color(0xFF176B5B),
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                if (note.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'Ghi chú: $note',
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ],
+                                if ((item['customerNote'] as String? ?? '')
+                                    .trim()
+                                    .isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Ghi chú đơn hàng: ${item['customerNote']}',
+                                    style: const TextStyle(fontSize: 12),
+                                  ),
+                                ],
+                                if (item['orderCode'] != null) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'Đơn ${item['orderCode']}',
+                                    style: const TextStyle(
+                                      fontSize: 10,
+                                      color: Color(0xFF929AA5),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          );
+                        },
+                      ),
               ),
-              Flexible(
-                child: Text(
-                  _money(subtotal),
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
+              if (table['status'] != 'available' && items.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                const Divider(height: 1),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEAF2F8),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Cần thanh toán',
+                              style: TextStyle(
+                                color: Color(0xFF294E6C),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                            SizedBox(height: 3),
+                            Text(
+                              'Chưa trừ giảm giá hóa đơn',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Color(0xFF68717D),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        _money(subtotal),
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF294E6C),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ),
+              ],
+              const SizedBox(height: 14),
+              if (table['status'] == 'available')
+                FilledButton.icon(
+                  onPressed: locked ? null : () => widget.onSeat(table),
+                  icon: const Icon(Icons.group_add),
+                  label: const Text('Nhận bàn'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                  ),
+                ),
+              if (table['status'] == 'dining') ...[
+                FilledButton.icon(
+                  onPressed: locked ? null : () => widget.onOrder(table),
+                  icon: const Icon(Icons.add),
+                  label: const Text('Gọi thêm món'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: OutlinedButton.icon(
+                    onPressed: locked || !unpaid
+                        ? null
+                        : () => widget.onPayment(table),
+                    icon: const Icon(Icons.payments_outlined),
+                    label: const Text('Yêu cầu thanh toán'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(50),
+                    ),
+                  ),
+                ),
+                if (canFinishVisit && widget.onFinishVisit != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 14),
+                    child: OutlinedButton(
+                      onPressed: locked
+                          ? null
+                          : () => widget.onFinishVisit!(table),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(50),
+                      ),
+                      child: const Text('Kết thúc lượt'),
+                    ),
+                  ),
+              ],
+              if (table['status'] == 'waiting_payment')
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF4E5),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: const Text(
+                    'Bàn đang chờ thu ngân thanh toán.',
+                    style: TextStyle(
+                      color: Color(0xFF8A5A14),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
             ],
           ),
-          const Text(
-            'Chưa trừ giảm giá trên hóa đơn.',
-            style: TextStyle(fontSize: 11, color: Colors.black54),
-          ),
-          const SizedBox(height: 12),
-          if (table['status'] == 'available')
-            FilledButton.icon(
-              onPressed: locked ? null : () => widget.onSeat(table),
-              icon: const Icon(Icons.group_add),
-              label: const Text('Nhận bàn'),
-            ),
-          if (table['status'] == 'dining') ...[
-            FilledButton.icon(
-              onPressed: locked ? null : () => widget.onOrder(table),
-              icon: const Icon(Icons.add),
-              label: const Text('Gọi thêm món'),
-            ),
-            OutlinedButton(
-              onPressed: locked || !unpaid
-                  ? null
-                  : () => widget.onPayment(table),
-              child: const Text('Yêu cầu thanh toán'),
-            ),
-            if (canFinishVisit && widget.onFinishVisit != null)
-              OutlinedButton(
-                onPressed: locked ? null : () => widget.onFinishVisit!(table),
-                child: const Text('Kết thúc lượt'),
-              ),
-          ],
-          if (table['status'] == 'waiting_payment')
-            const Text('Bàn đang chờ thu ngân thanh toán.'),
-        ],
-      ),
+        );
+      },
     );
   }
 }

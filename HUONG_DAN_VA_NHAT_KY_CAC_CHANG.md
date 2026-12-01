@@ -1,5 +1,23 @@
 # SmartRes — Hướng dẫn và nhật ký các chặng
 
+## Cập nhật 01/12/2026 — Khoảng cách thao tác chi tiết bàn
+
+- Tách danh sách món khỏi phần tổng tiền bằng đường phân cách và khoảng đệm rõ hơn; giảm chiều cao tối đa danh sách để dành không gian ổn định cho thao tác trên màn hình nhỏ.
+- Nút chính/phụ có chiều cao chạm nhất quán (52/50 px), thêm biểu tượng thanh toán. Ảnh kiểm tra tiếp theo cho thấy khoảng cách bằng `SizedBox` chưa đủ rõ; đã đổi thành `Padding(top: 14)` quanh nút thanh toán và nút kết thúc lượt để khe hở được giữ tách biệt.
+- Dart formatter đã định dạng `staff_table_details.dart`. Flutter analyzer và test chưa chạy trong lượt này; Dart CLI sau khi format còn báo không ghi được file telemetry trong thư mục người dùng.
+
+## Cập nhật 01/12/2026 — Cải thiện chi tiết bàn nhân viên
+
+- Bỏ ép sheet chi tiết bàn cao 85% màn hình. Sheet giờ co theo lượng nội dung và có giới hạn tối đa 92% chiều cao màn hình; một bàn ít món không còn khoảng trống lớn, còn danh sách dài tự cuộn trong vùng món.
+- Mỗi món được trình bày thành thẻ riêng: tên và thành tiền cùng một hàng, số lượng/đơn giá, trạng thái dạng nhãn, ghi chú và mã đơn ở cấp độ phụ. Tạm tính chưa thanh toán được gom vào vùng nền xanh nhạt; trạng thái chờ thu ngân có nhãn cảnh báo riêng.
+- Đã chạy Dart formatter trên hai file giao diện; cả hai phân tích cú pháp được. `git diff --check` sẽ được dùng để kiểm tra khoảng trắng. Chưa chạy Flutter analyzer hay test giao diện trong lượt này.
+
+## Cập nhật 01/12/2026 — Chuyển bảng màu sang xanh dương dịu
+
+- Đổi màu nhận diện chính từ cam đất sang xanh dương dịu (`#6398C5`), màu nút/chữ chính sang xanh đậm dễ đọc (`#3F7199`), nền chọn sang xanh rất nhạt (`#E6F0F8`) và nền tổng thể sang xám xanh sáng (`#F4F7FA`). Áp dụng cho theme dùng chung, màn đăng nhập, app khách gọi món, nhân viên, bếp, thu ngân, quản lý và ảnh món mặc định.
+- Giữ màu trạng thái theo ý nghĩa: xanh lá cho thành công/đã xong, vàng cam cho đang chờ, đỏ cho lỗi. Các màu này không bị đổi theo màu thương hiệu để nhân viên vẫn phân biệt trạng thái nhanh.
+- Kiểm tra `git diff --check` không phát hiện lỗi khoảng trắng. Chưa xác nhận `flutter analyze`: lệnh Flutter bị treo trong môi trường hiện tại nên đã dừng, chưa kiểm tra trực tiếp trên máy ảo sau đổi màu.
+
 ## Chạy demo 31/10/2026 — Mở app Android
 
 - Đã bật máy ảo Medium_Phone. Lần đầu Android kẹt màn hình đen, chưa có dịch vụ package/activity; khởi động lại với `-no-snapshot -gpu swiftshader` thì hoàn tất khởi động. Không xóa dữ liệu máy ảo.

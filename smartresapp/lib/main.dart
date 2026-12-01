@@ -4,7 +4,7 @@ import 'restaurant_api.dart';
 import 'staff_page.dart';
 
 void main() => runApp(const MyApp());
-const brand = Color(0xFFB74A2B);
+const brand = Color(0xFF3F7199);
 
 String tien(int gia) =>
     '${gia.toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]}.')} đ';
@@ -19,7 +19,7 @@ class MyApp extends StatelessWidget {
     theme: ThemeData(
       useMaterial3: true,
       colorScheme: ColorScheme.fromSeed(seedColor: brand),
-      scaffoldBackgroundColor: const Color(0xFFF9F7F3),
+      scaffoldBackgroundColor: const Color(0xFFF4F7FA),
     ),
     home: MenuPage(api: api),
     routes: {'/staff': (_) => const StaffPage()},
@@ -186,7 +186,7 @@ class _MenuPageState extends State<MenuPage> {
         .toList();
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color(0xFFF9F7F3),
+        backgroundColor: const Color(0xFFF4F7FA),
         title: const Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -316,7 +316,7 @@ class _MenuPageState extends State<MenuPage> {
         children: [
           if (soMon > 0 && trang == 0)
             Container(
-              color: const Color(0xFFF1E6DD),
+              color: const Color(0xFFE8F1F8),
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
               child: Row(
                 children: [
@@ -366,7 +366,7 @@ class _MenuPageState extends State<MenuPage> {
         Container(
           height: 90,
           width: double.infinity,
-          color: const Color(0xFFF3E9DE),
+          color: const Color(0xFFEAF2F8),
           alignment: Alignment.center,
           child: Text(mon.emoji, style: const TextStyle(fontSize: 48)),
         ),

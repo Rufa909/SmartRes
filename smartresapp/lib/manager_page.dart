@@ -206,7 +206,7 @@ class _ManagerPageState extends State<ManagerPage> {
             padding: EdgeInsets.only(right: 16),
             child: CircleAvatar(
               radius: 18,
-              backgroundColor: Color(0xFFFFEEE9),
+              backgroundColor: Color(0xFFE6F0F8),
               child: Text(
                 'QL',
                 style: TextStyle(
@@ -276,9 +276,36 @@ class _ManagerPageState extends State<ManagerPage> {
               ),
             ),
             const SizedBox(height: 6),
-            Text(
-              '${_short(_day(from))}/${from.year} – ${_short(_day(to))}/${to.year} · Giờ Việt Nam',
-              style: const TextStyle(fontSize: 12, color: Colors.black54),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFE6E8EC)),
+              ),
+              child: Wrap(
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  const Icon(
+                    Icons.calendar_today_outlined,
+                    size: 15,
+                    color: Color(0xFF68717D),
+                  ),
+                  Text(
+                    '${_short(_day(from))}/${from.year} – ${_short(_day(to))}/${to.year}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const Text(
+                    'Giờ Việt Nam',
+                    style: TextStyle(fontSize: 11, color: Color(0xFF68717D)),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 14),
             if (refreshing) const LinearProgressIndicator(minHeight: 2),
@@ -595,7 +622,11 @@ class _ManagerPageState extends State<ManagerPage> {
             const SizedBox(height: 5),
             Text(
               label,
-              style: const TextStyle(fontSize: 10, color: Colors.black54),
+              style: const TextStyle(
+                fontSize: 11,
+                color: Color(0xFF596273),
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ],
         ),
@@ -729,7 +760,7 @@ class _ManagerPageState extends State<ManagerPage> {
               children: [
                 CircleAvatar(
                   radius: 17,
-                  backgroundColor: const Color(0xFFFFEEE9),
+                  backgroundColor: const Color(0xFFE6F0F8),
                   child: Text(
                     '${i + 1}',
                     style: const TextStyle(

@@ -6,7 +6,7 @@ import 'staff_api.dart';
 import 'restaurant_theme.dart';
 import 'ready_alert.dart';
 
-const kitchenBlue = brandOrange;
+const kitchenBlue = brandBlueDark;
 
 class KitchenPage extends StatefulWidget {
   final StaffApi? api;
@@ -327,7 +327,7 @@ class _KitchenPageState extends State<KitchenPage> {
                                   elevation: 0,
                                   margin: const EdgeInsets.only(bottom: 14),
                                   child: Padding(
-                                    padding: const EdgeInsets.all(18),
+                                    padding: const EdgeInsets.all(20),
                                     child: Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.stretch,
@@ -344,11 +344,34 @@ class _KitchenPageState extends State<KitchenPage> {
                                                 ),
                                               ),
                                             ),
-                                            Text(
-                                              waitingTime(item),
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                color: Colors.black54,
+                                            DecoratedBox(
+                                              decoration: BoxDecoration(
+                                                color: age(item) >= 15
+                                                    ? const Color(0xFFFFF1D9)
+                                                    : const Color(0xFFF1F3F5),
+                                                borderRadius:
+                                                    BorderRadius.circular(20),
+                                              ),
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 6,
+                                                    ),
+                                                child: Text(
+                                                  waitingTime(item),
+                                                  style: TextStyle(
+                                                    fontSize: 12,
+                                                    fontWeight: FontWeight.w700,
+                                                    color: age(item) >= 15
+                                                        ? const Color(
+                                                            0xFF9A5700,
+                                                          )
+                                                        : const Color(
+                                                            0xFF596273,
+                                                          ),
+                                                  ),
+                                                ),
                                               ),
                                             ),
                                           ],
@@ -365,8 +388,9 @@ class _KitchenPageState extends State<KitchenPage> {
                                         Text(
                                           '${item['quantity']} × ${item['name']}',
                                           style: const TextStyle(
-                                            fontSize: 21,
-                                            fontWeight: FontWeight.w700,
+                                            fontSize: 23,
+                                            height: 1.2,
+                                            fontWeight: FontWeight.w800,
                                           ),
                                         ),
                                         const SizedBox(height: 8),
@@ -378,7 +402,8 @@ class _KitchenPageState extends State<KitchenPage> {
                                               color: Color(0xFFB45309),
                                             ),
                                           ),
-                                        if ((item['customerNote'] as String? ?? '')
+                                        if ((item['customerNote'] as String? ??
+                                                '')
                                             .trim()
                                             .isNotEmpty)
                                           Text(
