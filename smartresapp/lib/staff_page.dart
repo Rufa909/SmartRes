@@ -44,7 +44,7 @@ class _StaffPageState extends State<StaffPage> {
   final alert = ReadyAlert();
   bool soundEnabled = true;
   String? alertMessage;
-  String tableQuery = '';
+  String tableQuery = '', serviceQuery = '', serviceFilter = 'all';
   List<Map<String, dynamic>> tables = [], menu = [], items = [];
   List<Map<String, dynamic>> supportRequests = [];
   final Set<int> seenSupportRequestIds = {};
@@ -724,84 +724,503 @@ class _StaffPageState extends State<StaffPage> {
     }
   }
 
-  Widget orderView() => RefreshIndicator(
-    onRefresh: refresh,
-    child: ListView(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(20),
-      children: [
-        const Text(
-          'Món chờ phục vụ',
-          style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 8),
-        const Text('Kéo xuống để cập nhật đơn và trạng thái món.'),
-        const SizedBox(height: 20),
-        if (ready.isEmpty)
-          const Padding(
-            padding: EdgeInsets.all(20),
-            child: Text('Chưa có món bếp đã hoàn thành.'),
-          ),
-        ...ready.map(
-          (item) => Card(
-            color: Colors.white,
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Bàn ${item['tableCode']}',
-                    style: const TextStyle(
-                      color: staffGreen,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 20,
+  Widget orderView() {
+    final query = serviceQuery.trim().toLowerCase();
+    final visibleItems = items.where((item) {
+      if (query.isEmpty) return true;
+      final searchable = [
+        item['tableCode'],
+        item['name'],
+        item['orderCode'],
+        item['customerNote'],
+      ].whereType<Object>().join(' ').toLowerCase();
+      return searchable.contains(query);
+    }).toList();
+    final readyItems = visibleItems
+        .where((item) => item['status'] == 'completed')
+        .toList();
+    final preparingItems = visibleItems
+        .where((item) => item['status'] == 'preparing')
+        .toList();
+    final cookingItems = visibleItems
+        .where((item) => item['status'] == 'cooking')
+        .toList();
+    final servedItems = visibleItems
+        .where((item) => item['status'] == 'served')
+        .toList();
+    final filteredCount = switch (serviceFilter) {
+      'ready' => readyItems.length,
+      'kitchen' => preparingItems.length + cookingItems.length,
+      'served' => servedItems.length,
+      _ => visibleItems.length,
+    };
+    final groups = <String, List<Map<String, dynamic>>>{};
+    for (final item in visibleItems) {
+      final tableCode = item['tableCode']?.toString() ?? 'Chưa rõ bàn';
+      groups.putIfAbsent(tableCode, () => []).add(item);
+    }
+
+    return RefreshIndicator(
+      onRefresh: refresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 24),
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Theo dõi món',
+                      style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    item['name'] as String,
-                    style: const TextStyle(fontSize: 17),
-                  ),
-                  Text('${item['quantity']} phần · Bếp đã hoàn thành'),
-                  const SizedBox(height: 14),
-                  FilledButton.icon(
-                    onPressed: () => mutate(
-                      () => api.serve(item['id'] as int),
-                      'Đã xác nhận phục vụ.',
+                    SizedBox(height: 4),
+                    Text(
+                      'Cập nhật theo tiến độ bếp',
+                      style: TextStyle(color: Color(0xFF68717D)),
                     ),
-                    icon: const Icon(Icons.check),
-                    label: const Text('Xác nhận đã phục vụ'),
-                  ),
-                ],
+                  ],
+                ),
               ),
+              IconButton.filledTonal(
+                tooltip: 'Cập nhật đơn',
+                onPressed: refreshing ? null : refresh,
+                icon: const Icon(Icons.refresh_rounded),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: serviceMetric(
+                  readyItems.length,
+                  'Cần mang ra',
+                  Icons.room_service_outlined,
+                  const Color(0xFFE7F4EF),
+                  const Color(0xFF176B5B),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: serviceMetric(
+                  preparingItems.length + cookingItems.length,
+                  'Đang ở bếp',
+                  Icons.soup_kitchen_outlined,
+                  const Color(0xFFE6F0F8),
+                  const Color(0xFF3F7199),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: serviceMetric(
+                  servedItems.length,
+                  'Đã phục vụ',
+                  Icons.check_circle_outline_rounded,
+                  const Color(0xFFF0F2F5),
+                  const Color(0xFF596273),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            onChanged: (value) => setState(() => serviceQuery = value),
+            decoration: const InputDecoration(
+              hintText: 'Tìm theo tên món hoặc mã bàn',
+              prefixIcon: Icon(Icons.search_rounded),
+              isDense: true,
             ),
           ),
-        ),
-        const SizedBox(height: 20),
-        const Text(
-          'Các món đã gọi',
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-        ),
-        if (items.isEmpty)
-          const Padding(
-            padding: EdgeInsets.only(top: 16),
-            child: Text('Chưa có đơn. Hãy nhận bàn và gọi món.'),
+          const SizedBox(height: 10),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                serviceFilterChip('all', 'Tất cả', visibleItems.length),
+                const SizedBox(width: 8),
+                serviceFilterChip('ready', 'Cần mang ra', readyItems.length),
+                const SizedBox(width: 8),
+                serviceFilterChip(
+                  'kitchen',
+                  'Ở bếp',
+                  preparingItems.length + cookingItems.length,
+                ),
+                const SizedBox(width: 8),
+                serviceFilterChip('served', 'Đã phục vụ', servedItems.length),
+              ],
+            ),
           ),
-        ...items.map(
-          (i) => Card(
-            color: Colors.white,
-            child: ListTile(
-              title: Text(
-                'Bàn ${i['tableCode']} · ${i['name']} × ${i['quantity']}',
-              ),
-              subtitle: Text(
-                '${itemStatus(i['status'] as String)} · ${staffMoney(num.parse(i['unitPrice'].toString()) * (i['quantity'] as int))}${(i['customerNote'] as String? ?? '').trim().isEmpty ? '' : ' · Ghi chú đơn: ${i['customerNote']}'}',
-              ),
+          const SizedBox(height: 18),
+          if (filteredCount == 0)
+            serviceEmptyState(
+              query.isEmpty && items.isEmpty
+                  ? Icons.receipt_long_outlined
+                  : Icons.search_off_rounded,
+              query.isEmpty && items.isEmpty
+                  ? 'Chưa có món được gọi'
+                  : 'Không tìm thấy món phù hợp',
+              query.isEmpty && items.isEmpty
+                  ? 'Đơn mới sẽ xuất hiện tại đây sau khi được gửi.'
+                  : 'Thử từ khóa khác hoặc đổi bộ lọc.',
+            ),
+          if (filteredCount > 0 &&
+              (serviceFilter == 'all' || serviceFilter == 'ready')) ...[
+            serviceSectionTitle('Cần mang ra', readyItems.length),
+            if (readyItems.isEmpty)
+              serviceEmptyState(
+                Icons.check_circle_outline_rounded,
+                'Chưa có món bếp hoàn tất',
+                'Món đã xong sẽ xuất hiện ở đây.',
+              )
+            else
+              for (final entry in groups.entries)
+                if (entry.value.any((item) => item['status'] == 'completed'))
+                  readyTableCard(
+                    entry.key,
+                    entry.value
+                        .where((item) => item['status'] == 'completed')
+                        .toList(),
+                  ),
+          ],
+          if (filteredCount > 0 &&
+              (serviceFilter == 'all' || serviceFilter == 'kitchen') &&
+              preparingItems.isNotEmpty) ...[
+            const SizedBox(height: 22),
+            serviceSectionTitle('Đang chờ bếp', preparingItems.length),
+            for (final entry in groups.entries)
+              if (entry.value.any((item) => item['status'] == 'preparing'))
+                serviceTableGroup(
+                  entry.key,
+                  entry.value
+                      .where((item) => item['status'] == 'preparing')
+                      .toList(),
+                  'preparing',
+                ),
+          ],
+          if (filteredCount > 0 &&
+              (serviceFilter == 'all' || serviceFilter == 'kitchen') &&
+              cookingItems.isNotEmpty) ...[
+            const SizedBox(height: 22),
+            serviceSectionTitle('Đang chế biến', cookingItems.length),
+            for (final entry in groups.entries)
+              if (entry.value.any((item) => item['status'] == 'cooking'))
+                serviceTableGroup(
+                  entry.key,
+                  entry.value
+                      .where((item) => item['status'] == 'cooking')
+                      .toList(),
+                  'cooking',
+                ),
+          ],
+          if (filteredCount > 0 &&
+              (serviceFilter == 'all' || serviceFilter == 'served') &&
+              servedItems.isNotEmpty) ...[
+            const SizedBox(height: 22),
+            serviceSectionTitle('Đã phục vụ', servedItems.length),
+            for (final entry in groups.entries)
+              if (entry.value.any((item) => item['status'] == 'served'))
+                serviceTableGroup(
+                  entry.key,
+                  entry.value
+                      .where((item) => item['status'] == 'served')
+                      .toList(),
+                  'served',
+                ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget serviceFilterChip(String value, String label, int count) => ChoiceChip(
+    selected: serviceFilter == value,
+    label: Text('$label · $count'),
+    onSelected: (_) => setState(() => serviceFilter = value),
+  );
+
+  Widget serviceMetric(
+    int value,
+    String label,
+    IconData icon,
+    Color background,
+    Color foreground,
+  ) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+    decoration: BoxDecoration(
+      color: background,
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 18, color: foreground),
+        const SizedBox(height: 9),
+        Text(
+          '$value',
+          style: TextStyle(
+            color: foreground,
+            fontSize: 21,
+            height: 1,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 11, color: Color(0xFF596273)),
+        ),
+      ],
+    ),
+  );
+
+  Widget serviceSectionTitle(String title, int count) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          ),
+        ),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+          decoration: BoxDecoration(
+            color: const Color(0xFFE6F0F8),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(
+            '$count món',
+            style: const TextStyle(
+              color: Color(0xFF294E6C),
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ),
       ],
+    ),
+  );
+
+  Widget serviceEmptyState(
+    IconData icon,
+    String title,
+    String subtitle,
+  ) => Container(
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: const Color(0xFFE3EAF0)),
+    ),
+    child: Row(
+      children: [
+        CircleAvatar(
+          radius: 22,
+          backgroundColor: const Color(0xFFE7F4EF),
+          child: Icon(icon, color: const Color(0xFF176B5B), size: 22),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 3),
+              Text(
+                subtitle,
+                style: const TextStyle(fontSize: 12, color: Color(0xFF68717D)),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+
+  Widget readyTableCard(String tableCode, List<Map<String, dynamic>> ready) =>
+      Card(
+        color: Colors.white,
+        margin: const EdgeInsets.only(bottom: 10),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  const CircleAvatar(
+                    radius: 18,
+                    backgroundColor: Color(0xFFE7F4EF),
+                    child: Icon(
+                      Icons.room_service_outlined,
+                      color: Color(0xFF176B5B),
+                      size: 19,
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Bàn $tableCode',
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                        Text(
+                          '${ready.length} món đã sẵn sàng',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF68717D),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    Icons.notifications_active_outlined,
+                    color: Color(0xFF176B5B),
+                  ),
+                ],
+              ),
+              const Divider(height: 22),
+              for (var index = 0; index < ready.length; index++) ...[
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        ready[index]['name'] as String,
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      '× ${ready[index]['quantity']}',
+                      style: const TextStyle(
+                        color: Color(0xFF596273),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                if ((ready[index]['customerNote'] as String? ?? '')
+                    .trim()
+                    .isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      'Ghi chú: ${ready[index]['customerNote']}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF68717D),
+                      ),
+                    ),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: FilledButton.icon(
+                    onPressed: busy
+                        ? null
+                        : () => mutate(
+                            () => api.serve(ready[index]['id'] as int),
+                            'Đã xác nhận phục vụ.',
+                          ),
+                    icon: const Icon(Icons.check_rounded),
+                    label: const Text('Xác nhận đã phục vụ'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                  ),
+                ),
+                if (index != ready.length - 1) const Divider(height: 24),
+              ],
+            ],
+          ),
+        ),
+      );
+
+  Widget serviceTableGroup(
+    String tableCode,
+    List<Map<String, dynamic>> tableItems,
+    String status,
+  ) => Card(
+    color: Colors.white,
+    margin: const EdgeInsets.only(bottom: 8),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.table_restaurant_outlined, size: 18),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Bàn $tableCode',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+              Text(
+                '${tableItems.length} món',
+                style: const TextStyle(fontSize: 12, color: Color(0xFF68717D)),
+              ),
+            ],
+          ),
+          const Divider(height: 18),
+          for (var index = 0; index < tableItems.length; index++) ...[
+            if (index > 0) const SizedBox(height: 10),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${tableItems[index]['name']} × ${tableItems[index]['quantity']}',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      Text(
+                        '${itemStatus(status)} · ${staffMoney(num.parse(tableItems[index]['unitPrice'].toString()) * (tableItems[index]['quantity'] as num))}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF68717D),
+                        ),
+                      ),
+                      if ((tableItems[index]['customerNote'] as String? ?? '')
+                          .trim()
+                          .isNotEmpty)
+                        Text(
+                          'Ghi chú: ${tableItems[index]['customerNote']}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Color(0xFF68717D),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                if (status == 'served')
+                  const Icon(
+                    Icons.check_circle_rounded,
+                    color: Color(0xFF23886B),
+                    size: 20,
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
     ),
   );
   Widget profileView() => ListView(

@@ -1,5 +1,19 @@
 # SmartRes — Hướng dẫn và nhật ký các chặng
 
+## Cập nhật 01/12/2026 — Danh sách phục vụ dài
+
+- Màn Phục vụ có tìm kiếm theo tên món, mã bàn, mã đơn và ghi chú. Thêm chip lọc Tất cả / Cần mang ra / Ở bếp / Đã phục vụ; số lượng trên chip và thẻ tóm tắt đổi theo kết quả tìm kiếm.
+- Món vẫn được gom theo bàn và chia nhóm trạng thái; nhóm rỗng được ẩn (trừ hướng dẫn trống cho “Cần mang ra”). Khi từ khóa/bộ lọc không khớp, hiển thị lời nhắc đổi từ khóa hoặc bộ lọc. Cuộn dọc vẫn dùng cho danh sách dài.
+- Giữ tiêu đề màn khác nhãn điều hướng để thao tác/accessibility không bị trùng tên.
+- Dart formatter phân tích được file sau sửa; công cụ còn báo không ghi được file telemetry trong thư mục người dùng. Chưa chạy analyzer/test hoặc mở emulator.
+
+## Cập nhật 01/12/2026 — Làm lại màn Phục vụ
+
+- Thay danh sách phẳng lặp tên bàn bằng các nhóm theo bàn và trạng thái: Cần mang ra, Đang chờ bếp, Đang chế biến, Đã phục vụ. Trạng thái không có món được ẩn để tránh các dòng trống gây dài màn hình.
+- Thêm ba thẻ số lượng ở đầu trang và nút cập nhật. Món bếp hoàn tất được đưa lên đầu, nhóm theo bàn và có nút xác nhận phục vụ nổi bật; đơn đang xử lý gom tên bàn, món, số lượng, ghi chú và trạng thái.
+- Khi chưa có món, hiển thị trạng thái trống có hướng dẫn. Đã giữ nguyên thao tác gọi API xác nhận phục vụ và nhãn mà luồng hiện tại dùng.
+- Dart formatter phân tích được file đã sửa; công cụ báo lỗi quyền ghi file telemetry sau khi định dạng. `git diff --check` đạt. Chưa chạy analyzer/test hoặc mở lại emulator.
+
 ## Cập nhật 01/12/2026 — Khoảng cách thao tác chi tiết bàn
 
 - Tách danh sách món khỏi phần tổng tiền bằng đường phân cách và khoảng đệm rõ hơn; giảm chiều cao tối đa danh sách để dành không gian ổn định cho thao tác trên màn hình nhỏ.
