@@ -158,7 +158,24 @@ class _KitchenPageState extends State<KitchenPage> {
       data: restaurantTheme(),
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Bếp • SmartRes'),
+          title: const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'SMARTRES · BẾP',
+                style: TextStyle(
+                  color: kitchenBlue,
+                  fontSize: 10,
+                  letterSpacing: 1.2,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              Text(
+                'Bảng chế biến',
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+              ),
+            ],
+          ),
           actions: [
             IconButton(
               tooltip: 'Tải lại bếp',
@@ -218,42 +235,76 @@ class _KitchenPageState extends State<KitchenPage> {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      FilterChip(
-                        label: const Text('Chờ từ 15 phút'),
-                        selected: overdueOnly,
-                        onSelected: (v) => setState(() => overdueOnly = v),
-                      ),
-                      DropdownButton<String>(
-                        isExpanded: true,
-                        value: tableFilter ?? '',
-                        items: [
-                          const DropdownMenuItem(
-                            value: '',
-                            child: Text('Tất cả bàn'),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          FilterChip(
+                            avatar: const Icon(
+                              Icons.schedule_rounded,
+                              size: 17,
+                            ),
+                            label: const Text('15 phút trở lên'),
+                            selected: overdueOnly,
+                            onSelected: (v) => setState(() => overdueOnly = v),
                           ),
-                          ...tableCodes.map(
-                            (code) => DropdownMenuItem(
-                              value: code,
-                              child: Text('Lọc bàn $code'),
+                          SizedBox(
+                            width: 170,
+                            child: DropdownButtonFormField<String>(
+                              isExpanded: true,
+                              value: tableFilter ?? '',
+                              decoration: const InputDecoration(
+                                isDense: true,
+                                prefixIcon: Icon(
+                                  Icons.table_restaurant_outlined,
+                                ),
+                                contentPadding: EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 9,
+                                ),
+                              ),
+                              items: [
+                                const DropdownMenuItem(
+                                  value: '',
+                                  child: Text('Tất cả bàn'),
+                                ),
+                                ...tableCodes.map(
+                                  (code) => DropdownMenuItem(
+                                    value: code,
+                                    child: Text(code),
+                                  ),
+                                ),
+                              ],
+                              onChanged: (value) => setState(
+                                () => tableFilter = value == '' ? null : value,
+                              ),
                             ),
                           ),
                         ],
-                        onChanged: (value) => setState(
-                          () => tableFilter = value == '' ? null : value,
-                        ),
                       ),
-                      Text(
-                        '$portions phần · ${visible.length} dòng món',
-                        key: const ValueKey('kitchen-summary'),
-                      ),
-                      Text(
-                        sync == null
-                            ? 'Chưa đồng bộ dữ liệu'
-                            : 'Đồng bộ lúc ${sync.hour.toString().padLeft(2, '0')}:${sync.minute.toString().padLeft(2, '0')}:${sync.second.toString().padLeft(2, '0')}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Colors.black54,
-                        ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '$portions phần · ${visible.length} dòng món',
+                              key: const ValueKey('kitchen-summary'),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            sync == null
+                                ? 'Chưa đồng bộ'
+                                : 'Cập nhật ${sync.hour.toString().padLeft(2, '0')}:${sync.minute.toString().padLeft(2, '0')}',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: Color(0xFF68717D),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 8),
                       SingleChildScrollView(
@@ -327,7 +378,7 @@ class _KitchenPageState extends State<KitchenPage> {
                                   elevation: 0,
                                   margin: const EdgeInsets.only(bottom: 14),
                                   child: Padding(
-                                    padding: const EdgeInsets.all(20),
+                                    padding: const EdgeInsets.all(16),
                                     child: Column(
                                       crossAxisAlignment:
                                           CrossAxisAlignment.stretch,
@@ -388,7 +439,7 @@ class _KitchenPageState extends State<KitchenPage> {
                                         Text(
                                           '${item['quantity']} × ${item['name']}',
                                           style: const TextStyle(
-                                            fontSize: 23,
+                                            fontSize: 21,
                                             height: 1.2,
                                             fontWeight: FontWeight.w800,
                                           ),

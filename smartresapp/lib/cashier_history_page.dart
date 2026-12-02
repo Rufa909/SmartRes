@@ -127,6 +127,29 @@ class _CashierHistoryPageState extends State<CashierHistoryPage> {
             onSubmitted: (_) => load(),
           ),
         ),
+        if (!loading && error == null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.receipt_long_outlined,
+                  size: 17,
+                  color: Color(0xFF68717D),
+                ),
+                const SizedBox(width: 7),
+                Text(
+                  '$total hóa đơn',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const Spacer(),
+                const Text(
+                  '30 hóa đơn mỗi trang',
+                  style: TextStyle(fontSize: 11, color: Color(0xFF68717D)),
+                ),
+              ],
+            ),
+          ),
         if (error != null)
           Padding(
             padding: const EdgeInsets.all(16),
@@ -146,7 +169,36 @@ class _CashierHistoryPageState extends State<CashierHistoryPage> {
               : error != null
               ? const SizedBox.shrink()
               : receipts.isEmpty
-              ? const Center(child: Text('Không có hóa đơn phù hợp.'))
+              ? ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  children: [
+                    const SizedBox(height: 72),
+                    Center(
+                      child: Icon(
+                        Icons.receipt_long_outlined,
+                        size: 52,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    const Center(
+                      child: Text(
+                        'Không có hóa đơn phù hợp',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    const Center(
+                      child: Text(
+                        'Thử mã hóa đơn hoặc mã bàn khác.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF68717D),
+                        ),
+                      ),
+                    ),
+                  ],
+                )
               : RefreshIndicator(
                   onRefresh: () => load(pageOffset: offset),
                   child: ListView.builder(
@@ -155,29 +207,119 @@ class _CashierHistoryPageState extends State<CashierHistoryPage> {
                     itemCount: receipts.length,
                     itemBuilder: (_, index) {
                       final receipt = receipts[index];
+                      final promotion = receipt['promotionName'] != null
+                          ? receipt['promotionName'] as String
+                          : receipt['discountCode'] != null
+                          ? receipt['discountCode'] as String
+                          : receipt['voucherCode'] as String?;
                       return Card(
-                        child: ListTile(
-                          isThreeLine: true,
-                          title: Text(
-                            '${receipt['invoiceCode']} • Bàn ${receipt['tableCode']}',
-                          ),
-                          subtitle: Text(
-                            '${invoiceDate(receipt['paidAt'])}\n${paymentMethods[receipt['paymentMethod']] ?? 'Không ghi nhận'} • ${invoiceMoney(receipt['totalAmount'] as num)}${widget.discountedOnly ? '\nĐã giảm: ${invoiceMoney((receipt['discountAmount'] as num?) ?? 0)}${receipt['promotionName'] != null
-                                      ? ' · ${receipt['promotionName']}'
-                                      : receipt['discountCode'] != null
-                                      ? ' · ${receipt['discountCode']}'
-                                      : receipt['voucherCode'] != null
-                                      ? ' · ${receipt['voucherCode']}'
-                                      : ''}' : ''}',
-                          ),
-                          trailing: opening == receipt['historyId']
-                              ? const SizedBox(
-                                  width: 24,
-                                  height: 24,
-                                  child: CircularProgressIndicator(),
-                                )
-                              : const Icon(Icons.receipt_long_outlined),
+                        margin: const EdgeInsets.only(bottom: 10),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(20),
                           onTap: opening != null ? null : () => open(receipt),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            receipt['invoiceCode'] as String,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 15,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            'Bàn ${receipt['tableCode']} · ${invoiceDate(receipt['paidAt'])}',
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              color: Color(0xFF68717D),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    if (opening == receipt['historyId'])
+                                      const SizedBox(
+                                        width: 22,
+                                        height: 22,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    else
+                                      Text(
+                                        invoiceMoney(
+                                          receipt['totalAmount'] as num,
+                                        ),
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w800,
+                                          color: Color(0xFF294E6C),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 12),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 6,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 6,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFE6F0F8),
+                                        borderRadius: BorderRadius.circular(
+                                          999,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        paymentMethods[receipt['paymentMethod']] ??
+                                            'Không ghi nhận',
+                                        style: const TextStyle(
+                                          color: Color(0xFF294E6C),
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                    if (widget.discountedOnly) ...[
+                                      Text(
+                                        'Đã giảm ${invoiceMoney((receipt['discountAmount'] as num?) ?? 0)}',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: Color(0xFF176B5B),
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      if (promotion != null)
+                                        Text(
+                                          promotion,
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: Color(0xFF68717D),
+                                          ),
+                                        ),
+                                    ],
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       );
                     },

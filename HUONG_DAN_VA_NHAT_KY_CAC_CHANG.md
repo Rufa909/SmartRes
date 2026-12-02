@@ -1,5 +1,19 @@
 # SmartRes — Hướng dẫn và nhật ký các chặng
 
+## Cập nhật 02/12/2026 — Làm lại chi tiết hóa đơn thu ngân
+
+- Thay AlertDialog chật hẹp bằng hộp thoại rộng theo thiết bị, tối đa 520 px trên màn lớn và 92% chiều cao màn hình; phần nội dung cuộn độc lập, tổng tiền và nút thao tác ghim ở cuối.
+- Chia thông tin hóa đơn thành thẻ thông tin, các dòng món riêng và khu vực phương thức/giảm giá. Mỗi món có tên, số lượng, đơn giá/thành tiền và ghi chú; nút tăng/giảm/xóa chuyển xuống hàng riêng để tránh ép tên món trên điện thoại.
+- Tổng thanh toán luôn hiện ở chân hộp thoại. VietQR và xác nhận thanh toán xếp thành cột trên màn nhỏ, đặt cạnh nhau khi đủ rộng; trạng thái đã thanh toán đưa nút in hóa đơn vào cùng vùng thao tác.
+- Giữ nguyên API, kiểm tra phiên bản hóa đơn, sửa số lượng, voucher/khuyến mãi, xác nhận khi còn món chưa phục vụ, SePay và in hóa đơn. Dart formatter phân tích/định dạng file; sau đó CLI báo quyền telemetry bị chặn. `git diff --check` đạt; chưa chạy analyzer/test hay mở emulator.
+
+## Cập nhật 02/12/2026 — Đồng bộ các màn bếp và thu ngân
+
+- Bếp: làm rõ nhãn role trên AppBar; gom lọc thời gian trễ và lọc bàn vào cùng cụm; hiển thị số phần/dòng món và thời điểm đồng bộ gọn một hàng; giảm đệm thẻ món để thao tác nhanh hơn.
+- Thu ngân: đổi tiêu đề theo role, thu gọn nút lịch sử thành biểu tượng có tooltip, trình bày số bàn theo trạng thái thành nhãn màu và bổ sung tổng bàn/yêu cầu thanh toán ở đầu danh sách.
+- Lịch sử thu ngân: chuyển mỗi hóa đơn thành thẻ có mã, bàn/ngày, tổng tiền nổi bật, phương thức thanh toán dạng nhãn và thông tin giảm giá; cải thiện trạng thái không có kết quả. Dashboard quản lý giữ bố cục báo cáo hiện tại, đổi điểm nhấn biểu tượng doanh thu sang xanh dịu để khớp theme.
+- Dart formatter đã phân tích/định dạng các file sửa; sau định dạng, Dart báo không thể xóa file telemetry trong `%APPDATA%\\.dart-tool` do quyền truy cập. `git diff --check` đạt. Chưa chạy analyzer/test hoặc mở emulator trong lượt này.
+
 ## Cập nhật 01/12/2026 — Danh sách phục vụ dài
 
 - Màn Phục vụ có tìm kiếm theo tên món, mã bàn, mã đơn và ghi chú. Thêm chip lọc Tất cả / Cần mang ra / Ở bếp / Đã phục vụ; số lượng trên chip và thẻ tóm tắt đổi theo kết quả tìm kiếm.

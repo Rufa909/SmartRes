@@ -537,7 +537,7 @@ class _ManagerPageState extends State<ManagerPage> {
             children: [
               Icon(
                 Icons.account_balance_wallet_outlined,
-                color: Color(0xFFFFAD99),
+                color: Color(0xFF9CC7E8),
                 size: 20,
               ),
               SizedBox(width: 8),

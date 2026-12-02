@@ -5,7 +5,6 @@ import 'invoice_document.dart';
 import 'invoice_editor.dart';
 import 'sepay_payment_dialog.dart';
 import 'staff_api.dart';
-import 'table_status.dart';
 
 class InvoiceDialog extends StatefulWidget {
   final StaffApi api;
@@ -656,270 +655,554 @@ class _InvoiceDialogState extends State<InvoiceDialog> {
     final pending = (bill?['pendingItems'] as num?)?.toInt() ?? 0;
     return PopScope(
       canPop: !busy,
-      child: AlertDialog(
-        title: Text(
-          widget.tableInfo == null
-              ? 'Chi tiết hóa đơn'
-              : 'Chi tiết bàn và hóa đơn',
-        ),
-        content: SizedBox(
-          width: 340,
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (widget.tableInfo case final table?) ...[
-                  Text(
-                    'Bàn ${table['tableCode']}',
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.bold,
+      child: Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 18),
+        backgroundColor: const Color(0xFFF6F8FB),
+        surfaceTintColor: Colors.transparent,
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 520,
+            maxHeight: MediaQuery.sizeOf(context).height * .92,
+          ),
+          child: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 14, 10, 12),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFE6F0F8),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(
+                        Icons.receipt_long_rounded,
+                        color: Color(0xFF3F7199),
+                      ),
                     ),
-                  ),
-                  Text(
-                    '${paid ? 'Đã thanh toán' : tableStatus(table['status'] as String)} · ${table['area']}',
-                  ),
-                  Text('${table['guests']} khách · ${table['seats']} chỗ'),
-                  const Divider(height: 24),
-                ],
-                if (error != null) ...[
-                  Text(error!, style: const TextStyle(color: Colors.red)),
-                  if (bill == null)
-                    TextButton(onPressed: load, child: const Text('Thử lại')),
-                ],
-                if (bill == null && error == null)
-                  const Center(child: CircularProgressIndicator()),
-                if (bill != null) ...[
-                  Text(
-                    'SmartRes',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  const Text('PHIẾU THANH TOÁN', textAlign: TextAlign.center),
-                  const Text(
-                    'Bill in nhiệt • 80 mm',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12, color: Colors.grey),
-                  ),
-                  const SizedBox(height: 12),
-                  Text('Mã hóa đơn: ${bill['invoiceCode']}'),
-                  Text(
-                    'Bàn ${bill['tableCode']} • ${bill['guests'] ?? '—'} khách',
-                  ),
-                  Text('Ngày giờ: ${invoiceDate(bill['issuedAt'])} (GMT+7)'),
-                  Text('Nhận bàn: ${invoiceDate(bill['openedAt'])} (GMT+7)'),
-                  Text(
-                    paid ? 'Đã thanh toán' : 'Chưa thanh toán',
-                    style: TextStyle(
-                      color: paid ? Colors.green : Colors.orange,
-                    ),
-                  ),
-                  const Divider(height: 24),
-                  if (!paid)
-                    OutlinedButton.icon(
-                      onPressed: busy ? null : edit,
-                      icon: const Icon(Icons.add),
-                      label: const Text('Thêm món'),
-                    ),
-                  const Row(
-                    children: [
-                      Expanded(child: Text('Món / SL x Đơn giá')),
-                      Text('Thành tiền'),
-                    ],
-                  ),
-                  ...(bill['items'] as List).map(
-                    (item) => Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
+                    const SizedBox(width: 12),
+                    Expanded(
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Row(
-                            children: [
-                              Expanded(child: Text(item['name'] as String)),
-                              if (!paid) ...[
-                                IconButton(
-                                  tooltip: 'Giảm ${item['name']}',
-                                  constraints: const BoxConstraints.tightFor(
-                                    width: 32,
-                                    height: 40,
-                                  ),
-                                  padding: EdgeInsets.zero,
-                                  onPressed:
-                                      busy || (item['quantity'] as num) <= 1
-                                      ? null
-                                      : () => changeItem(
-                                          item as Map<String, dynamic>,
-                                          quantity:
-                                              (item['quantity'] as num)
-                                                  .toInt() -
-                                              1,
-                                        ),
-                                  icon: const Icon(
-                                    Icons.remove_circle_outline,
-                                    size: 20,
-                                  ),
-                                ),
-                                SizedBox(
-                                  width: 22,
-                                  child: Text(
-                                    '${item['quantity']}',
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                ),
-                                IconButton(
-                                  tooltip: 'Tăng ${item['name']}',
-                                  constraints: const BoxConstraints.tightFor(
-                                    width: 32,
-                                    height: 40,
-                                  ),
-                                  padding: EdgeInsets.zero,
-                                  onPressed:
-                                      busy || (item['quantity'] as num) >= 99
-                                      ? null
-                                      : () => changeItem(
-                                          item as Map<String, dynamic>,
-                                          quantity:
-                                              (item['quantity'] as num)
-                                                  .toInt() +
-                                              1,
-                                        ),
-                                  icon: const Icon(
-                                    Icons.add_circle_outline,
-                                    size: 20,
-                                  ),
-                                ),
-                                IconButton(
-                                  tooltip: 'Xóa ${item['name']}',
-                                  constraints: const BoxConstraints.tightFor(
-                                    width: 32,
-                                    height: 40,
-                                  ),
-                                  padding: EdgeInsets.zero,
-                                  onPressed:
-                                      busy ||
-                                          (bill['items'] as List).length <= 1
-                                      ? null
-                                      : () => changeItem(
-                                          item as Map<String, dynamic>,
-                                          remove: true,
-                                        ),
-                                  icon: const Icon(
-                                    Icons.delete_outline,
-                                    size: 20,
-                                  ),
-                                  color: Colors.red,
-                                ),
-                              ],
-                            ],
-                          ),
-                          if ((item['note'] as String? ?? '').isNotEmpty)
-                            Text(
-                              'Ghi chú: ${item['note']}',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey,
-                              ),
+                          Text(
+                            'Hóa đơn${(bill?['tableCode'] ?? widget.tableInfo?['tableCode']) == null ? '' : ' · Bàn ${bill?['tableCode'] ?? widget.tableInfo?['tableCode']}'}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800,
                             ),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  '${item['quantity']} x ${invoiceMoney(item['unitPrice'] as num)}',
-                                  style: const TextStyle(color: Colors.grey),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(invoiceMoney(item['lineTotal'] as num)),
-                            ],
+                          ),
+                          Text(
+                            paid
+                                ? 'Đã thanh toán'
+                                : bill == null
+                                ? 'Đang tải thông tin'
+                                : 'Chưa thanh toán · ${bill['invoiceCode']}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: paid
+                                  ? const Color(0xFF176B5B)
+                                  : const Color(0xFF68717D),
+                              fontWeight: paid ? FontWeight.w700 : null,
+                            ),
                           ),
                         ],
                       ),
                     ),
-                  ),
-                  const Divider(),
-                  Text(
-                    'Tổng tiền: ${invoiceMoney(bill['totalAmount'] as num)}',
-                    textAlign: TextAlign.right,
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
+                    IconButton(
+                      tooltip: 'Đóng hóa đơn',
+                      onPressed: busy ? null : () => Navigator.pop(context),
+                      icon: const Icon(Icons.close_rounded),
                     ),
-                  ),
-                  const SizedBox(height: 20),
-                  if (paid)
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Phương thức thanh toán: ${paymentMethods[bill['paymentMethod']] ?? 'Không ghi nhận'}',
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (error != null) ...[
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFFFF1EE),
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Text(
+                            error!,
+                            style: const TextStyle(color: Color(0xFF873C33)),
+                          ),
                         ),
-                        if (bill['cashierName'] != null)
-                          Text('Thu ngân: ${bill['cashierName']}'),
+                        if (bill == null)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              onPressed: load,
+                              icon: const Icon(Icons.refresh_rounded),
+                              label: const Text('Thử tải lại'),
+                            ),
+                          ),
+                        const SizedBox(height: 12),
                       ],
-                    )
-                  else
-                    DropdownButtonFormField<String>(
-                      initialValue: method,
-                      decoration: const InputDecoration(
-                        labelText: 'Phương thức thanh toán',
-                      ),
-                      items: paymentMethods.entries
-                          .map(
-                            (entry) => DropdownMenuItem(
-                              value: entry.key,
-                              child: Text(entry.value),
+                      if (bill == null && error == null)
+                        const SizedBox(
+                          height: 180,
+                          child: Center(child: CircularProgressIndicator()),
+                        ),
+                      if (bill != null) ...[
+                        invoiceInfoCard(bill, paid),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Món đã gọi',
+                                style: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '${(bill['items'] as List).length} dòng',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF68717D),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (!paid) ...[
+                          const SizedBox(height: 8),
+                          OutlinedButton.icon(
+                            onPressed: busy ? null : edit,
+                            icon: const Icon(Icons.add_rounded),
+                            label: const Text('Thêm món vào hóa đơn'),
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size.fromHeight(46),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 8),
+                        for (final item in (bill['items'] as List))
+                          invoiceItemCard(
+                            item as Map<String, dynamic>,
+                            bill,
+                            paid,
+                          ),
+                        const SizedBox(height: 16),
+                        if (paid)
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFE7F4EF),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Phương thức: ${paymentMethods[bill['paymentMethod']] ?? 'Không ghi nhận'}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                if (bill['cashierName'] != null) ...[
+                                  const SizedBox(height: 4),
+                                  Text('Thu ngân: ${bill['cashierName']}'),
+                                ],
+                              ],
                             ),
                           )
-                          .toList(),
-                      onChanged: busy
-                          ? null
-                          : (value) => setState(() => method = value!),
-                    ),
-                  discountSection(bill, paid),
-                  if (!paid && pending > 0)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: Text(
-                        'Còn $pending món chưa phục vụ. Bạn có thể xác nhận để thanh toán ngay.',
-                      ),
-                    ),
-                ],
-              ],
-            ),
+                        else ...[
+                          DropdownButtonFormField<String>(
+                            initialValue: method,
+                            decoration: const InputDecoration(
+                              labelText: 'Phương thức thanh toán',
+                              prefixIcon: Icon(Icons.payments_outlined),
+                            ),
+                            items: paymentMethods.entries
+                                .map(
+                                  (entry) => DropdownMenuItem(
+                                    value: entry.key,
+                                    child: Text(entry.value),
+                                  ),
+                                )
+                                .toList(),
+                            onChanged: busy
+                                ? null
+                                : (value) => setState(() => method = value!),
+                          ),
+                          const SizedBox(height: 12),
+                        ],
+                        discountSection(bill, paid),
+                        if (!paid && pending > 0)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFF4E5),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Text(
+                                'Còn $pending món chưa phục vụ. Bạn có thể xác nhận để thanh toán ngay.',
+                                style: const TextStyle(
+                                  color: Color(0xFF8A5A14),
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              if (bill != null) invoiceFooter(bill, paid),
+            ],
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: busy ? null : () => Navigator.pop(context),
-            child: const Text('Đóng'),
+      ),
+    );
+  }
+
+  Widget invoiceInfoCard(Map<String, dynamic> bill, bool paid) {
+    final table = widget.tableInfo;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE3EAF0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Row(
+            children: [
+              Icon(
+                Icons.storefront_outlined,
+                color: Color(0xFF3F7199),
+                size: 19,
+              ),
+              SizedBox(width: 8),
+              Text(
+                'SmartRes',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+              ),
+              Spacer(),
+              Text(
+                'PHIẾU THANH TOÁN',
+                style: TextStyle(
+                  color: Color(0xFF68717D),
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: .5,
+                ),
+              ),
+            ],
           ),
-          if (bill != null && !paid && sepayEnabled)
-            OutlinedButton.icon(
-              onPressed: busy || discountDirty || bill['discountError'] != null
-                  ? null
-                  : () => pay(viaSepay: true),
-              icon: const Icon(Icons.qr_code_2),
-              label: const Text('VietQR SePay'),
+          const Divider(height: 22),
+          invoiceInfoRow('Mã hóa đơn', bill['invoiceCode']?.toString() ?? '—'),
+          const SizedBox(height: 7),
+          invoiceInfoRow(
+            'Bàn',
+            '${bill['tableCode']} · ${bill['guests'] ?? table?['guests'] ?? '—'} khách',
+          ),
+          if (table?['area'] != null) ...[
+            const SizedBox(height: 7),
+            invoiceInfoRow('Khu vực', table!['area'].toString()),
+          ],
+          const SizedBox(height: 7),
+          invoiceInfoRow(
+            'Thời gian',
+            '${invoiceDate(bill['issuedAt'])} · GMT+7',
+          ),
+          const SizedBox(height: 7),
+          invoiceInfoRow(
+            'Nhận bàn',
+            '${invoiceDate(bill['openedAt'])} · GMT+7',
+          ),
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: paid ? const Color(0xFFE7F4EF) : const Color(0xFFFFF4E5),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                paid ? 'Đã thanh toán' : 'Chưa thanh toán',
+                style: TextStyle(
+                  color: paid
+                      ? const Color(0xFF176B5B)
+                      : const Color(0xFF8A5A14),
+                  fontWeight: FontWeight.w700,
+                  fontSize: 11,
+                ),
+              ),
             ),
-          if (bill != null && !paid)
-            FilledButton.icon(
-              onPressed: busy || discountDirty || bill['discountError'] != null
-                  ? null
-                  : pay,
-              icon: const Icon(Icons.payments_outlined),
-              label: Text(busy ? 'Đang xử lý...' : 'Xác nhận thanh toán'),
-            ),
-          if (paid)
-            FilledButton.icon(
-              onPressed: busy ? null : printReceipt,
-              icon: const Icon(Icons.print_outlined),
-              label: Text(busy ? 'Đang mở...' : 'In hóa đơn'),
-            ),
+          ),
         ],
       ),
     );
   }
+
+  Widget invoiceInfoRow(String label, String value) => Row(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      SizedBox(
+        width: 86,
+        child: Text(
+          label,
+          style: const TextStyle(fontSize: 12, color: Color(0xFF68717D)),
+        ),
+      ),
+      Expanded(
+        child: Text(
+          value,
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+        ),
+      ),
+    ],
+  );
+
+  Widget invoiceItemCard(
+    Map<String, dynamic> item,
+    Map<String, dynamic> bill,
+    bool paid,
+  ) {
+    final quantity = (item['quantity'] as num).toInt();
+    return Container(
+      margin: const EdgeInsets.only(bottom: 9),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: const Color(0xFFE3EAF0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  item['name'] as String,
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                invoiceMoney(item['lineTotal'] as num),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF294E6C),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '$quantity × ${invoiceMoney(item['unitPrice'] as num)}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: Color(0xFF68717D),
+                  ),
+                ),
+              ),
+              if (!paid) ...[
+                IconButton(
+                  tooltip: 'Giảm ${item['name']}',
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 36,
+                    height: 40,
+                  ),
+                  padding: EdgeInsets.zero,
+                  onPressed: busy || quantity <= 1
+                      ? null
+                      : () => changeItem(item, quantity: quantity - 1),
+                  icon: const Icon(Icons.remove_circle_outline, size: 20),
+                ),
+                SizedBox(
+                  width: 22,
+                  child: Text(
+                    '$quantity',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Tăng ${item['name']}',
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 36,
+                    height: 40,
+                  ),
+                  padding: EdgeInsets.zero,
+                  onPressed: busy || quantity >= 99
+                      ? null
+                      : () => changeItem(item, quantity: quantity + 1),
+                  icon: const Icon(Icons.add_circle_outline, size: 20),
+                ),
+                IconButton(
+                  tooltip: 'Xóa ${item['name']}',
+                  visualDensity: VisualDensity.compact,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 36,
+                    height: 40,
+                  ),
+                  padding: EdgeInsets.zero,
+                  onPressed: busy || (bill['items'] as List).length <= 1
+                      ? null
+                      : () => changeItem(item, remove: true),
+                  icon: const Icon(Icons.delete_outline, size: 19),
+                  color: const Color(0xFFB42318),
+                ),
+              ],
+            ],
+          ),
+          if ((item['note'] as String? ?? '').trim().isNotEmpty) ...[
+            const Divider(height: 12),
+            Text(
+              'Ghi chú: ${item['note']}',
+              style: const TextStyle(fontSize: 12, color: Color(0xFF68717D)),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget invoiceFooter(Map<String, dynamic> bill, bool paid) => Container(
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+    decoration: const BoxDecoration(
+      color: Colors.white,
+      border: Border(top: BorderSide(color: Color(0xFFE3EAF0))),
+    ),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    paid ? 'ĐÃ THANH TOÁN' : 'CẦN THANH TOÁN',
+                    style: const TextStyle(
+                      fontSize: 10,
+                      letterSpacing: .7,
+                      color: Color(0xFF68717D),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    'Tổng tiền: ${invoiceMoney(bill['totalAmount'] as num)}',
+                    key: const Key('invoice-total'),
+                    style: const TextStyle(
+                      fontSize: 19,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF294E6C),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final canFitActionsSideBySide = constraints.maxWidth >= 440;
+            final actions = <Widget>[];
+            if (!paid && sepayEnabled) {
+              actions.add(
+                OutlinedButton.icon(
+                  onPressed:
+                      busy || discountDirty || bill['discountError'] != null
+                      ? null
+                      : () => pay(viaSepay: true),
+                  icon: const Icon(Icons.qr_code_2_rounded),
+                  label: const Text('VietQR SePay'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50),
+                  ),
+                ),
+              );
+            }
+            if (!paid) {
+              actions.add(
+                FilledButton.icon(
+                  onPressed:
+                      busy || discountDirty || bill['discountError'] != null
+                      ? null
+                      : pay,
+                  icon: busy
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.payments_outlined),
+                  label: Text(busy ? 'Đang xử lý...' : 'Xác nhận thanh toán'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50),
+                  ),
+                ),
+              );
+            } else {
+              actions.add(
+                FilledButton.icon(
+                  onPressed: busy ? null : printReceipt,
+                  icon: const Icon(Icons.print_outlined),
+                  label: Text(busy ? 'Đang mở...' : 'In hóa đơn'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50),
+                  ),
+                ),
+              );
+            }
+            if (canFitActionsSideBySide && actions.length == 2) {
+              return Row(
+                children: [
+                  Expanded(child: actions[0]),
+                  const SizedBox(width: 10),
+                  Expanded(child: actions[1]),
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var index = 0; index < actions.length; index++) ...[
+                  if (index > 0) const SizedBox(height: 8),
+                  actions[index],
+                ],
+              ],
+            );
+          },
+        ),
+      ],
+    ),
+  );
 }

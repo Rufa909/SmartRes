@@ -253,12 +253,17 @@ class _CashierPageState extends State<CashierPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Thu ngân',
-              style: TextStyle(fontSize: 12, color: Colors.grey),
+              'SMARTRES · THU NGÂN',
+              style: TextStyle(
+                fontSize: 10,
+                letterSpacing: 1.2,
+                color: brandOrangeDark,
+                fontWeight: FontWeight.w800,
+              ),
             ),
             Text(
-              'Sơ đồ bàn',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              'Bàn thanh toán',
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
             ),
           ],
         ),
@@ -272,15 +277,15 @@ class _CashierPageState extends State<CashierPage> {
               child: const Icon(Icons.notifications_none),
             ),
           ),
-          TextButton.icon(
+          IconButton(
+            tooltip: 'Lịch sử thanh toán',
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute<void>(
                 builder: (_) => CashierHistoryPage(api: api),
               ),
             ),
-            icon: const Icon(Icons.history),
-            label: const Text('Lịch sử'),
+            icon: const Icon(Icons.history_rounded),
           ),
           IconButton(
             tooltip: 'Tải lại sơ đồ bàn',
@@ -336,15 +341,15 @@ class _CashierPageState extends State<CashierPage> {
                           ],
                         ),
                       const Text(
-                        'Khu vực phục vụ',
+                        'Tổng quan bàn',
                         style: TextStyle(
-                          fontSize: 26,
+                          fontSize: 23,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                       Wrap(
-                        spacing: 16,
+                        spacing: 8,
                         runSpacing: 8,
                         children: [
                           for (final status in [
@@ -352,16 +357,46 @@ class _CashierPageState extends State<CashierPage> {
                             'dining',
                             'waiting_payment',
                           ])
-                            Text(
-                              '● ${tableStatus(status)} (${tables.where((t) => t['status'] == status).length})',
-                              style: TextStyle(
-                                color: tableStatusColor(status),
-                                fontWeight: FontWeight.w600,
-                              ),
+                            Builder(
+                              builder: (context) {
+                                final color = tableStatusColor(status);
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 7,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: color.withValues(alpha: .09),
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Container(
+                                        width: 7,
+                                        height: 7,
+                                        decoration: BoxDecoration(
+                                          color: color,
+                                          shape: BoxShape.circle,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 7),
+                                      Text(
+                                        '${tableStatus(status)} · ${tables.where((t) => t['status'] == status).length}',
+                                        style: TextStyle(
+                                          color: color,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
                             ),
                         ],
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 14),
                       Wrap(
                         spacing: 8,
                         runSpacing: 8,
@@ -377,20 +412,23 @@ class _CashierPageState extends State<CashierPage> {
                             ),
                         ],
                       ),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
                       TextField(
                         onChanged: (value) => setState(() => query = value),
                         decoration: const InputDecoration(
-                          prefixIcon: Icon(Icons.search),
+                          prefixIcon: Icon(Icons.search_rounded),
                           hintText: 'Tìm bàn, ví dụ A03',
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Chọn bàn để xem chi tiết và hóa đơn thanh toán.',
-                        style: TextStyle(fontSize: 12, color: Colors.black54),
+                      const SizedBox(height: 8),
+                      Text(
+                        '${tables.length} bàn · ${paymentRequests.length} yêu cầu thanh toán',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF68717D),
+                        ),
                       ),
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 12),
                       LayoutBuilder(
                         builder: (context, size) {
                           final visible = tables
