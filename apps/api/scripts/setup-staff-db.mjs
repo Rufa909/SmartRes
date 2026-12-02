@@ -43,7 +43,7 @@ try {
     ['Gỏi cuốn tôm','Khai vị','🥗',35000,1,'Tôm tươi, bún và rau thơm cuốn bánh tráng, dùng cùng sốt đậu phộng đậm vị.','/menu/goi-cuon-tom.webp'],
     ['Khoai tây chiên','Khai vị','🍟',30000,1,'Khoai chiên vàng giòn bên ngoài, mềm bùi bên trong, ăn kèm tương cà.','/menu/khoai-tay-chien.webp'],
     ['Trà đào cam sả','Đồ uống','🍑',25000,1,'Trà đào thanh mát với cam tươi và sả, cân bằng vị chua ngọt dễ uống.','/menu/tra-dao-cam-sa.webp'],
-    ['Lẩu hải sản','Món chính','🍲',250000,0,'Lẩu hải sản nóng hổi với tôm, mực và rau tươi dùng chung tại bàn.',null],
+    ['Lẩu hải sản','Món chính','🍲',250000,0,'Lẩu hải sản nóng hổi với tôm, mực và rau tươi dùng chung tại bàn.','/menu/lau-thai.webp'],
     ['Chả giò hải sản','Khai vị','🥟',49000,1,'Chả giò nhân tôm mực chiên vàng giòn, dùng cùng rau sống và nước mắm chua ngọt.','/menu/cha-gio-hai-san.webp'],
     ['Salad bò nướng','Khai vị','🥗',69000,1,'Rau xanh tươi mát trộn cùng bò nướng mềm, cà chua, hành tây và đậu phộng rang.','/menu/salad-bo-nuong.webp'],
     ['Cánh gà chiên mắm','Khai vị','🍗',65000,1,'Cánh gà chiên giòn áo sốt nước mắm tỏi đậm đà, thơm nhẹ vị ớt.','/menu/canh-ga-chien-mam.webp'],

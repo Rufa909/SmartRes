@@ -57,6 +57,22 @@ class StaffApi {
         : 'http://127.0.0.1:4000';
   }
 
+  String resolveMenuImageUrl(String? value) {
+    final path = value?.trim() ?? '';
+    if (path.isEmpty) return '';
+    final imageUri = Uri.tryParse(path);
+    if (imageUri != null && imageUri.hasScheme && imageUri.hasAuthority) {
+      return imageUri.toString();
+    }
+
+    const configuredWebUrl = String.fromEnvironment('CUSTOMER_WEB_URL');
+    final webBase = configuredWebUrl.isNotEmpty
+        ? Uri.parse(configuredWebUrl)
+        : Uri.parse(baseUrl)
+              .replace(port: 3000, path: '/', query: null, fragment: null);
+    return webBase.resolve(path).toString();
+  }
+
   Future<Map<String, dynamic>> request(
     String path, [
     Map<String, dynamic>? body,
@@ -100,6 +116,34 @@ class StaffApi {
   }
 
   Future<Map<String, dynamic>> managedMenu() => request('management/menu');
+  Future<String> uploadMenuImage(Uint8List bytes, String contentType) async {
+    try {
+      final headers = <String, String>{'Content-Type': contentType};
+      if (token != null) headers['Authorization'] = 'Bearer $token';
+      final response = await client
+          .post(
+            Uri.parse('$baseUrl/api/staff/management/menu/images'),
+            headers: headers,
+            body: bytes,
+          )
+          .timeout(const Duration(seconds: 20));
+      final data =
+          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw StaffApiError(
+          data['message'] as String? ?? 'Tải ảnh lên thất bại.',
+        );
+      }
+      return data['imageUrl'] as String;
+    } on StaffApiError {
+      rethrow;
+    } catch (_) {
+      throw StaffApiError(
+        'Không tải được ảnh lên máy chủ. Kiểm tra kết nối rồi thử lại.',
+      );
+    }
+  }
+
   Future<Map<String, dynamic>> managedUsers() => request('management/users');
   Future<Map<String, dynamic>> managedPromotions() =>
       request('management/promotions');
@@ -173,6 +217,7 @@ class StaffApi {
   Future<void> finishVisit(int tableId) async {
     await request('tables/$tableId/finish-visit', {});
   }
+
   Future<Map<String, dynamic>> managedDiscountCodes() =>
       request('management/discounts');
   Future<Map<String, dynamic>> saveDiscountCode(

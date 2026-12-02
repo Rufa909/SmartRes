@@ -624,3 +624,23 @@ Màn hình thu ngân và API thu tiền đã có từ chặng trước, nhưng t
 **Các file chính:** `apps/web/tailwind.config.ts`, `apps/web/app/globals.css`, `apps/web/app/order/[tableId]/order-experience.tsx`, `customer-orders-dialog.tsx`, `customer-payment.tsx`, `menu-chatbot.tsx`.
 
 **Kiểm tra giao diện:** mở lại trang khách hàng đang chạy để xác nhận các nút và thành phần chính hiển thị theo tông xanh. Nếu Next dev server đang chạy, thay đổi sẽ tự cập nhật; nếu chưa, chạy `npm run dev:customer` từ thư mục `SmartRes`.
+
+### Đồng bộ ảnh thực đơn với màn quản lý — 03/12/2026
+
+**Nguyên nhân:** web đặt món có ảnh dự phòng từ `apps/web/public/menu`, nhưng 6 món hiện có trong MySQL đều có `image_url = NULL`. Màn quản lý Flutter chỉ đọc `image_url` từ API quản lý nên không có dữ liệu ảnh. Khi database có đường dẫn `/menu/...`, `Image.network` của Flutter cũng cần URL tuyệt đối để tải ảnh từ web.
+
+**Đã xử lý:** API tự điền đường dẫn ảnh mặc định cho các món hiện có khi khởi động, chỉ cập nhật trường rỗng để giữ ảnh tùy chỉnh. Danh mục ảnh gồm Cơm chiên hải sản, Sườn nướng mật ong, Gỏi cuốn tôm, Khoai tây chiên, Trà đào cam sả và Lẩu hải sản. Flutter chuyển đường dẫn tương đối thành URL tới web đặt món; nếu web chạy ở host/port khác, truyền `--dart-define=CUSTOMER_WEB_URL=https://ten-mien-web`. Trình sửa món cho phép lưu cả URL web và đường dẫn ảnh `/menu/ten-anh.webp`. Seed database cũng gán ảnh lẩu mặc định.
+
+**Luồng dữ liệu sau sửa:** ảnh trong `apps/web/public/menu` → `menu_items.image_url` trong MySQL → API `management/menu` → app quản lý Flutter tải ảnh từ Customer Web. Khi thêm món mới, lưu URL hoặc đường dẫn `/menu/...` vào trường ảnh để cả web khách và màn quản lý cùng dùng.
+
+**Đã xác minh:** API TypeScript typecheck đạt; truy vấn MySQL cho thấy 6/6 món hiện có đã có `image_url`; ảnh menu được web phục vụ HTTP 200. Flutter analyzer không trả kết quả trong phiên này và đã được dừng; chưa kiểm tra trực tiếp màn quản lý trên emulator vì hiện không có máy ảo mở.
+
+### Chọn ảnh món từ thiết bị — 03/12/2026
+
+**Đã làm:** thay ô nhập đường dẫn bằng nút **Chọn ảnh từ thiết bị** dùng thư viện ảnh hệ thống trên Android/iOS. Màn hình xem trước ảnh trước khi lưu; chọn ảnh chưa tải file lên ngay, chỉ upload khi nhấn **Lưu món**. Cho phép bỏ ảnh đang gắn với món.
+
+**Luồng lưu ảnh:** app gửi ảnh JPG/PNG/WEBP tối đa 5 MB đến `POST /api/staff/management/menu/images` (chỉ role quản lý). API kiểm tra chữ ký file, tạo tên file ngẫu nhiên trong `apps/web/public/menu`, trả đường dẫn ảnh; app ghi đường dẫn đó vào `menu_items.image_url` khi lưu món. Ảnh có thể được web khách và màn quản lý dùng chung.
+
+**Cấu hình:** thêm package Flutter `image_picker`; thêm mô tả quyền thư viện ảnh cho iOS. Tắt Kotlin incremental compilation để tránh lỗi cache khi mã package nằm ở ổ C: còn dự án ở ổ D:.
+
+**Đã kiểm tra:** `npm --workspace apps/api run typecheck` đạt; Flutter analyzer không còn cảnh báo; APK Android debug build thành công tại `smartresapp/build/app/outputs/flutter-apk/app-debug.apk`. Chưa thao tác chọn ảnh thực tế trên emulator trong phiên này.

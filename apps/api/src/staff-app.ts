@@ -2,6 +2,9 @@ import express, { type RequestHandler } from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import { createHash, randomUUID } from 'node:crypto';
+import { mkdir, writeFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { z, ZodError } from 'zod';
 import type { Pool, RowDataPacket, ResultSetHeader } from 'mysql2/promise';
 import { createToken, readToken, verifyPassword, type Role, type AuthUser } from './auth.js';
@@ -132,6 +135,20 @@ export function createStaffApp(db: Pool, sepay = sepayConfig(env.SEPAY_WEBHOOK_S
   }));
   app.get('/api/staff/management/menu',requireRole('manager'),route(async (_req,res)=>{
     res.set('Cache-Control','no-store').json(await readManagedMenu(db));
+  }));
+  app.post('/api/staff/management/menu/images',requireRole('manager'),express.raw({type:['image/jpeg','image/png','image/webp'],limit:'5mb'}),route(async(req,res)=>{
+    if(!Buffer.isBuffer(req.body)||req.body.length===0)throw new ApiError(400,'Hãy chọn một ảnh hợp lệ.');
+    const bytes=req.body as Buffer;
+    const isJpeg=bytes.length>=3&&bytes[0]===0xff&&bytes[1]===0xd8&&bytes[2]===0xff;
+    const isPng=bytes.length>=8&&bytes.subarray(0,8).equals(Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]));
+    const isWebp=bytes.length>=12&&bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP';
+    const extension=isJpeg?'jpg':isPng?'png':isWebp?'webp':null;
+    if(!extension)throw new ApiError(400,'Ảnh chỉ hỗ trợ JPG, PNG hoặc WEBP.');
+    const directory=fileURLToPath(new URL('../../../apps/web/public/menu/',import.meta.url));
+    const filename=`menu-${randomUUID()}.${extension}`;
+    await mkdir(directory,{recursive:true});
+    await writeFile(join(directory,filename),bytes,{flag:'wx'});
+    res.status(201).json({imageUrl:`/menu/${filename}`});
   }));
   app.get('/api/staff/management/item-timings',requireRole('manager'),route(async (req,res)=>{
     res.set('Cache-Control','no-store').json(await readItemTimings(db,req.query));
@@ -527,6 +544,7 @@ export function createStaffApp(db: Pool, sepay = sepayConfig(env.SEPAY_WEBHOOK_S
   }));
   app.use((_req,res)=>res.status(404).json({message:'Không tìm thấy API.'}));
   app.use((error: unknown,_req: express.Request,res: express.Response,_next: express.NextFunction) => {
+    if((error as {type?:string}).type==='entity.too.large') {res.status(413).json({message:'Ảnh quá lớn. Kích thước tối đa là 5 MB.'});return;}
     if(error instanceof ApiError || error instanceof InvoicePaymentError || error instanceof MenuError || error instanceof UserManagementError || error instanceof PromotionError || error instanceof DiscountCodeError) { res.status(error.status).json({message:error.message}); return; }
     if(error instanceof ZodError || error instanceof SyntaxError) {res.status(400).json({message:'Dữ liệu gửi lên không hợp lệ.'});return;}
     console.error('Staff API failed:', (error as {code?:string}).code ?? 'UNKNOWN');

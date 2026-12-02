@@ -6,8 +6,9 @@ export class MenuError extends Error {constructor(public status:number,message:s
 const version=z.number().int().positive().max(Number.MAX_SAFE_INTEGER);
 const imageUrl=z.string().trim().max(2048).refine(value=>{
   if(!value)return true;
+  if(/^\/menu\/[A-Za-z0-9_-]+\.(?:jpe?g|png|webp)$/i.test(value))return true;
   try {const url=new URL(value);return ['http:','https:'].includes(url.protocol)&&!url.username&&!url.password;} catch {return false;}
-},'Ảnh phải là URL http/https hợp lệ.');
+},'Ảnh phải là đường dẫn /menu/ten-anh.jpg, .png, .webp hoặc URL http/https hợp lệ.');
 export const menuInput=z.object({
   name:z.string().trim().min(1).max(160),categoryId:z.number().int().positive(),
   price:z.number().int().min(0).max(999999999),description:z.string().trim().max(2000).default(''),

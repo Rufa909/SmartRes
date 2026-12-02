@@ -17,4 +17,19 @@ export async function ensureMenuStorage(db: Pool) {
       if (error.code !== 'ER_DUP_FIELDNAME') throw error;
     });
   }
+
+  const defaultImages: Record<string,string> = {
+    'Cơm chiên hải sản':'/menu/com-chien-hai-san.webp',
+    'Sườn nướng mật ong':'/menu/suon-nuong-mat-ong.webp',
+    'Gỏi cuốn tôm':'/menu/goi-cuon-tom.webp',
+    'Khoai tây chiên':'/menu/khoai-tay-chien.webp',
+    'Trà đào cam sả':'/menu/tra-dao-cam-sa.webp',
+    'Lẩu hải sản':'/menu/lau-thai.webp',
+  };
+  for(const [name,imageUrl] of Object.entries(defaultImages)) {
+    await db.execute(
+      "UPDATE menu_items SET image_url=? WHERE name=? AND (image_url IS NULL OR image_url='')",
+      [imageUrl,name],
+    );
+  }
 }

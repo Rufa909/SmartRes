@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'staff_api.dart';
 import 'restaurant_theme.dart';
@@ -239,7 +242,9 @@ class _MenuManagementPageState extends State<MenuManagementPage> {
                                             12,
                                           ),
                                           child: MenuPhoto(
-                                            url: item['imageUrl'] as String?,
+                                            url: widget.api.resolveMenuImageUrl(
+                                              item['imageUrl'] as String?,
+                                            ),
                                           ),
                                         ),
                                         const SizedBox(width: 12),
@@ -311,7 +316,8 @@ class _MenuManagementPageState extends State<MenuManagementPage> {
 
 class MenuPhoto extends StatelessWidget {
   final String? url;
-  const MenuPhoto({super.key, this.url});
+  final Uint8List? bytes;
+  const MenuPhoto({super.key, this.url, this.bytes});
   @override
   Widget build(BuildContext context) {
     final fallback = Container(
@@ -332,6 +338,15 @@ class MenuPhoto extends StatelessWidget {
         color: Theme.of(context).colorScheme.primary,
       ),
     );
+    if (bytes != null) {
+      return Image.memory(
+        bytes!,
+        width: 68,
+        height: 68,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => fallback,
+      );
+    }
     return url == null || url!.isEmpty
         ? fallback
         : Image.network(
@@ -366,6 +381,9 @@ class _MenuItemEditorState extends State<MenuItemEditor> {
   late int categoryId;
   late bool available;
   bool saving = false;
+  bool pickingImage = false;
+  Uint8List? pendingImageBytes;
+  String? pendingImageName;
   String? error;
   @override
   void initState() {
@@ -426,12 +444,20 @@ class _MenuItemEditorState extends State<MenuItemEditor> {
   }
 
   Future<void> save() async {
-    if (saving || !form.currentState!.validate()) return;
+    if (saving || pickingImage || !form.currentState!.validate()) return;
     setState(() {
       saving = true;
       error = null;
     });
     try {
+      if (pendingImageBytes != null) {
+        image.text = await widget.api.uploadMenuImage(
+          pendingImageBytes!,
+          _imageContentType(pendingImageName),
+        );
+        pendingImageBytes = null;
+        pendingImageName = null;
+      }
       await widget.api.saveMenuItem({
         'name': name.text.trim(),
         'price': sizes
@@ -465,6 +491,58 @@ class _MenuItemEditorState extends State<MenuItemEditor> {
       if (mounted) setState(() => error = e.toString());
     } finally {
       if (mounted) setState(() => saving = false);
+    }
+  }
+
+  String _imageContentType(String? filename) {
+    final extension = filename?.split('.').last.toLowerCase();
+    return switch (extension) {
+      'png' => 'image/png',
+      'webp' => 'image/webp',
+      _ => 'image/jpeg',
+    };
+  }
+
+  Future<void> chooseImage() async {
+    if (saving || pickingImage) return;
+    setState(() {
+      pickingImage = true;
+      error = null;
+    });
+    try {
+      final picked = await ImagePicker().pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 84,
+        maxWidth: 1600,
+        maxHeight: 1600,
+      );
+      if (picked == null) return;
+      if (await picked.length() > 5 * 1024 * 1024) {
+        throw Exception('Ảnh quá lớn. Hãy chọn ảnh nhỏ hơn 5 MB.');
+      }
+      final bytes = await picked.readAsBytes();
+      final extension = picked.name.split('.').last.toLowerCase();
+      final supportedMime = [
+        'image/jpeg',
+        'image/png',
+        'image/webp',
+      ].contains(picked.mimeType?.toLowerCase());
+      if (!supportedMime &&
+          !['jpg', 'jpeg', 'png', 'webp'].contains(extension)) {
+        throw Exception('Ảnh cần có định dạng JPG, PNG hoặc WEBP.');
+      }
+      setState(() {
+        pendingImageBytes = bytes;
+        pendingImageName = picked.name;
+      });
+    } catch (e) {
+      if (mounted) {
+        setState(() => error = e.toString().replaceFirst('Exception: ', ''));
+      }
+    } finally {
+      if (mounted) {
+        setState(() => pickingImage = false);
+      }
     }
   }
 
@@ -675,29 +753,60 @@ class _MenuItemEditorState extends State<MenuItemEditor> {
               maxLength: 2000,
               decoration: const InputDecoration(labelText: 'Mô tả'),
             ),
-            TextFormField(
-              controller: image,
-              enabled: !saving,
-              onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(
-                labelText: 'Link ảnh (http/https)',
-                hintText: 'Có thể để trống',
-              ),
-              validator: (v) {
-                if (v == null || v.trim().isEmpty) return null;
-                final u = Uri.tryParse(v.trim());
-                return u == null ||
-                        !['http', 'https'].contains(u.scheme) ||
-                        u.host.isEmpty ||
-                        u.userInfo.isNotEmpty
-                    ? 'Nhập link ảnh http/https hợp lệ.'
-                    : null;
-              },
+            Text('Ảnh món ăn', style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                MenuPhoto(
+                  bytes: pendingImageBytes,
+                  url: widget.api.resolveMenuImageUrl(image.text.trim()),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    pendingImageName ??
+                        (image.text.trim().isEmpty
+                            ? 'Chưa chọn ảnh'
+                            : 'Ảnh đã lưu cho món này'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium,
+                  ),
+                ),
+                if (image.text.trim().isNotEmpty || pendingImageBytes != null)
+                  IconButton(
+                    tooltip: 'Bỏ ảnh',
+                    onPressed: saving || pickingImage
+                        ? null
+                        : () => setState(() {
+                            image.clear();
+                            pendingImageBytes = null;
+                            pendingImageName = null;
+                          }),
+                    icon: const Icon(Icons.close),
+                  ),
+              ],
             ),
             const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: MenuPhoto(url: image.text.trim()),
+            OutlinedButton.icon(
+              onPressed: saving || pickingImage ? null : chooseImage,
+              icon: pickingImage
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.photo_library_outlined),
+              label: Text(
+                pickingImage
+                    ? 'Đang mở thư viện ảnh...'
+                    : 'Chọn ảnh từ thiết bị',
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Ảnh sẽ được tải lên và lưu cùng món khi bạn nhấn Lưu. Tối đa 5 MB.',
+              style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: 12),
             TextFormField(
@@ -715,7 +824,9 @@ class _MenuItemEditorState extends State<MenuItemEditor> {
               title: const Text('Đang bán'),
               subtitle: const Text('Tắt khi món hết hoặc tạm ngừng phục vụ.'),
               value: available,
-              onChanged: saving ? null : (v) => setState(() => available = v),
+              onChanged: saving || pickingImage
+                  ? null
+                  : (v) => setState(() => available = v),
             ),
             if (error != null)
               Padding(
@@ -723,7 +834,7 @@ class _MenuItemEditorState extends State<MenuItemEditor> {
                 child: Text(error!, style: const TextStyle(color: Colors.red)),
               ),
             FilledButton.icon(
-              onPressed: saving ? null : save,
+              onPressed: saving || pickingImage ? null : save,
               icon: saving
                   ? const SizedBox(
                       width: 18,
