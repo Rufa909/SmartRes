@@ -1,5 +1,11 @@
 # SmartRes — Hướng dẫn và nhật ký các chặng
 
+## Cập nhật 02/12/2026 — Lệnh chạy toàn bộ dịch vụ Node
+
+- Thêm `npm run dev:all` ở thư mục gốc để chạy Customer API + Web + tạo QR và Staff API cùng lúc; Ctrl+C dừng toàn bộ tiến trình con.
+- Cập nhật README với điều kiện cần (`npm install`, MySQL/cấu hình DB và `npm run setup:customer` lần đầu), URL mặc định, cách chỉ chạy khách, và lưu ý Flutter/AI service vẫn khởi động riêng.
+- Đã kiểm tra cú pháp launcher bằng Node và kiểm tra khác biệt Git; chưa khởi động các server thật trong lượt này để tránh chiếm các cổng dịch vụ của máy.
+
 ## Cập nhật 02/12/2026 — Làm lại chi tiết hóa đơn thu ngân
 
 - Thay AlertDialog chật hẹp bằng hộp thoại rộng theo thiết bị, tối đa 520 px trên màn lớn và 92% chiều cao màn hình; phần nội dung cuộn độc lập, tổng tiền và nút thao tác ghim ở cuối.
@@ -610,3 +616,11 @@ Màn hình thu ngân và API thu tiền đã có từ chặng trước, nhưng t
 **Đã xử lý:** thêm `.env.example`, cho setup staff database đọc `.env` làm phương án dự phòng, thêm `npm run setup:customer` để tạo schema staff + migration customer + QR, và thêm `npm run dev:customer` để tạo lại QR rồi chạy đồng thời API 4010 với web 3000. Lệnh chạy nhận biết dịch vụ đã mở và dùng lại thay vì lỗi trùng cổng. Request tải menu/gửi món có timeout 10 giây để hiện lỗi kết nối thay vì chờ vô hạn. Đã kiểm tra TypeScript, chạy lệnh mới từ trạng thái dừng, chạy lặp khi dịch vụ đang mở, và xác nhận trang A01 cùng API menu qua `192.168.2.50:3000` đều trả HTTP 200.
 
 **Máy mới sau khi pull:** chạy `Copy-Item .env.example .env`, điền tài khoản MySQL, `npm install`, `npm run setup:customer`, rồi `npm run dev:customer`. Phải quét ảnh QR vừa được tạo trên chính máy đó; không dùng QR của máy khác.
+
+### Đồng bộ màu web đặt món với app nhân viên — 03/12/2026
+
+**Đã làm:** mở trang khách hàng `/order/A01` và đối chiếu với màu chủ đạo của app Flutter (`#3F7199`, xanh nhạt `#E6F0F8`, nền `#F6F7F9`). Thay màu đỏ cam ở logo, tab danh mục, giá, nút thêm món/gọi món, giỏ hàng, trạng thái chọn khẩu phần, chatbot, thanh toán và đơn hàng bằng xanh SmartRes. Cập nhật nền và màu chữ chung của web; giữ màu vàng cảnh báo, xanh lá trạng thái và các màu trạng thái nghiệp vụ riêng.
+
+**Các file chính:** `apps/web/tailwind.config.ts`, `apps/web/app/globals.css`, `apps/web/app/order/[tableId]/order-experience.tsx`, `customer-orders-dialog.tsx`, `customer-payment.tsx`, `menu-chatbot.tsx`.
+
+**Kiểm tra giao diện:** mở lại trang khách hàng đang chạy để xác nhận các nút và thành phần chính hiển thị theo tông xanh. Nếu Next dev server đang chạy, thay đổi sẽ tự cập nhật; nếu chưa, chạy `npm run dev:customer` từ thư mục `SmartRes`.

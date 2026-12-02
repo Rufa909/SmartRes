@@ -34,7 +34,7 @@ export default function HomePage() {
       <section className="border-b border-ink/10 bg-white">
         <div className="mx-auto flex max-w-6xl flex-col gap-6 px-6 py-10">
           <div>
-            <p className="text-sm font-semibold uppercase tracking-wide text-leaf">SmartRes</p>
+            <p className="text-sm font-semibold uppercase tracking-wide text-brand">SmartRes</p>
             <h1 className="mt-2 max-w-3xl text-4xl font-semibold text-ink">
               He thong nha hang va tu phuc vu thong minh ung dung AI & real-time
             </h1>
@@ -55,9 +55,9 @@ export default function HomePage() {
           <Link
             key={module.href}
             href={module.href}
-            className="rounded-lg border border-ink/10 bg-white p-5 shadow-sm transition hover:border-leaf/40 hover:shadow-md"
+            className="rounded-lg border border-ink/10 bg-white p-5 shadow-sm transition hover:border-brand/40 hover:shadow-md"
           >
-            <module.icon className="text-leaf" size={28} />
+            <module.icon className="text-brand" size={28} />
             <h2 className="mt-4 text-xl font-semibold">{module.title}</h2>
             <p className="mt-2 text-sm leading-6 text-ink/70">{module.description}</p>
           </Link>

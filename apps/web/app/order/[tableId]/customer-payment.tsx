@@ -108,6 +108,6 @@ export function CustomerPaymentPanel({payment,status,connectionError,onDismiss}:
     <p role="status" className={`mt-3 text-sm font-semibold ${status === 'paid' ? 'text-emerald-700' : 'text-slate-600'}`}>
       {connectionError && !terminalStatuses.has(status) ? 'Chưa kết nối được máy chủ. Đang kiểm tra lại.' : messages[status]}
     </p>
-    {terminalStatuses.has(status) && <button type="button" onClick={onDismiss} className="mt-3 rounded-xl bg-white px-4 py-2 text-sm font-bold text-coral shadow-sm">Đóng chi tiết</button>}
+    {terminalStatuses.has(status) && <button type="button" onClick={onDismiss} className="mt-3 rounded-xl bg-white px-4 py-2 text-sm font-bold text-brand shadow-sm">Đóng chi tiết</button>}
   </section>;
 }

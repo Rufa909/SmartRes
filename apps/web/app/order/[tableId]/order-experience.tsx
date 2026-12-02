@@ -153,7 +153,7 @@ function QuantityControl({ value, onChange }: { value: number; onChange: (value:
         <Minus size={16} />
       </button>
       <span className="min-w-5 text-center text-sm font-bold">{value}</span>
-      <button type="button" onClick={() => onChange(value + 1)} className="grid h-8 w-8 place-items-center rounded-lg text-coral transition hover:bg-white" aria-label="Tăng số lượng">
+      <button type="button" onClick={() => onChange(value + 1)} className="grid h-8 w-8 place-items-center rounded-lg text-brand transition hover:bg-white" aria-label="Tăng số lượng">
         <Plus size={16} />
       </button>
     </div>
@@ -378,11 +378,11 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
   const selectedPrice = selectedItem ? (selectedItem.sizes.find(size=>size.name===selectedSize)?.price??selectedItem.price) + extras.reduce((sum, extra) => sum + (selectedItem.extras.find(option=>option.name===extra)?.price??0), 0) : 0;
 
   return (
-    <main className="min-h-screen bg-[#f6f7fb] text-slate-950">
+    <main className="min-h-screen bg-[#F6F7F9] text-slate-950">
       <div className="mx-auto min-h-screen max-w-[1500px] xl:grid xl:grid-cols-[255px_minmax(0,1fr)_390px]">
         <aside className="hidden border-r border-slate-200 bg-white px-5 py-7 xl:flex xl:flex-col">
           <div className="flex items-center gap-3">
-            <div className="grid h-11 w-11 place-items-center rounded-2xl bg-coral text-white shadow-lg shadow-coral/20"><UtensilsCrossed size={22} /></div>
+            <div className="grid h-11 w-11 place-items-center rounded-2xl bg-brand text-white shadow-lg shadow-brand/20"><UtensilsCrossed size={22} /></div>
             <div><p className="text-lg font-black tracking-tight">SmartRes</p><p className="text-xs text-slate-500">Gọi món tại bàn</p></div>
           </div>
 
@@ -393,18 +393,18 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
           </div>
 
           <nav className="mt-8 space-y-2">
-            <button className="flex w-full items-center gap-3 rounded-2xl bg-coral/10 px-4 py-3.5 text-sm font-bold text-coral"><UtensilsCrossed size={19} /> Thực đơn</button>
+            <button className="flex w-full items-center gap-3 rounded-2xl bg-brand/10 px-4 py-3.5 text-sm font-bold text-brand"><UtensilsCrossed size={19} /> Thực đơn</button>
             <button onClick={() => setCartOpen(true)} className="flex w-full items-center justify-between rounded-2xl px-4 py-3.5 text-sm font-semibold text-slate-600 hover:bg-slate-100">
               <span className="flex items-center gap-3"><ShoppingBag size={19} /> Giỏ hàng</span>
-              {cartCount > 0 && <span className="rounded-full bg-coral px-2 py-0.5 text-xs text-white">{cartCount}</span>}
+              {cartCount > 0 && <span className="rounded-full bg-brand px-2 py-0.5 text-xs text-white">{cartCount}</span>}
             </button>
             <button onClick={() => setOrdersOpen(true)} className="flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-sm font-semibold text-slate-600 hover:bg-slate-100"><ReceiptText size={19} /> Đơn của tôi</button>
           </nav>
 
-          <div className="mt-auto rounded-3xl border border-coral/15 bg-[#fff7f4] p-4">
-            <div className="flex items-center gap-2 font-bold"><ConciergeBell size={18} className="text-coral" /> Cần hỗ trợ?</div>
+          <div className="mt-auto rounded-3xl border border-brand/15 bg-[#F2F7FB] p-4">
+            <div className="flex items-center gap-2 font-bold"><ConciergeBell size={18} className="text-brand" /> Cần hỗ trợ?</div>
             <p className="mt-2 text-xs leading-5 text-slate-500">Gọi nhân viên đến bàn khi bạn cần hỗ trợ.</p>
-            <button onClick={requestStaff} disabled={staffCallBusy||staffCallSent} className="mt-4 w-full rounded-xl border border-coral/25 bg-white py-2.5 text-sm font-bold text-coral disabled:opacity-60">{staffCallBusy?"Đang gọi...":staffCallSent?"Đã báo nhân viên":"Gọi nhân viên"}</button>
+            <button onClick={requestStaff} disabled={staffCallBusy||staffCallSent} className="mt-4 w-full rounded-xl border border-brand/25 bg-white py-2.5 text-sm font-bold text-brand disabled:opacity-60">{staffCallBusy?"Đang gọi...":staffCallSent?"Đã báo nhân viên":"Gọi nhân viên"}</button>
             {staffCallError&&<p role="alert" className="mt-2 text-xs text-red-700">{staffCallError}</p>}
           </div>
         </aside>
@@ -413,13 +413,13 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
           <header className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 px-4 py-3 backdrop-blur-xl sm:px-7 xl:relative xl:px-8 xl:py-6">
             <div className="mx-auto flex max-w-5xl items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="grid h-10 w-10 place-items-center rounded-full bg-coral text-white xl:hidden"><UtensilsCrossed size={18} /></div>
+                <div className="grid h-10 w-10 place-items-center rounded-full bg-brand text-white xl:hidden"><UtensilsCrossed size={18} /></div>
                 <div><p className="text-lg font-black tracking-tight sm:text-xl">Thực đơn nhà hàng</p><p className="text-xs text-slate-500 xl:hidden">{tableName} · {token ? 'Đang phục vụ' : 'Xem thực đơn'}</p></div>
               </div>
-              <button onClick={requestStaff} disabled={staffCallBusy||staffCallSent} className="grid h-11 w-11 place-items-center rounded-full bg-coral/10 text-coral disabled:opacity-60 sm:hidden" aria-label={staffCallSent?"Đã báo nhân viên":"Gọi nhân viên"}><ConciergeBell size={20} /></button>
+              <button onClick={requestStaff} disabled={staffCallBusy||staffCallSent} className="grid h-11 w-11 place-items-center rounded-full bg-brand/10 text-brand disabled:opacity-60 sm:hidden" aria-label={staffCallSent?"Đã báo nhân viên":"Gọi nhân viên"}><ConciergeBell size={20} /></button>
               <button onClick={() => setCartOpen(true)} className="relative grid h-11 w-11 place-items-center rounded-full bg-slate-100 text-slate-700 xl:hidden" aria-label="Mở giỏ hàng">
                 <ShoppingBag size={20} />
-                {cartCount > 0 && <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-coral px-1 text-[10px] font-bold text-white">{cartCount}</span>}
+                {cartCount > 0 && <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1 text-[10px] font-bold text-white">{cartCount}</span>}
               </button>
               <div className="hidden items-center gap-3 xl:flex"><span className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700"><Clock3 size={15} /> {token ? 'Bếp đang nhận món' : 'Xem thực đơn'}</span></div>
             </div>
@@ -438,7 +438,7 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
                 <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-amber-200 backdrop-blur"><Sparkles size={14} /> {hasPopularRanking ? "Bán chạy 30 ngày" : "Gợi ý hôm nay"}</span>
                 <h1 className="mt-4 text-2xl font-black leading-[1.08] sm:text-4xl">Bữa ngon bắt đầu từ món bạn thích</h1>
                 <p className="mt-3 max-w-md text-xs leading-5 text-white/70 sm:text-sm sm:leading-6">Xem ảnh món thật, chọn khẩu phần và gửi yêu cầu trực tiếp đến bếp.</p>
-                <button type="button" onClick={() => document.getElementById("menu-list")?.scrollIntoView({ behavior: "smooth" })} className="mt-5 w-fit rounded-full bg-coral px-4 py-2.5 text-xs font-black shadow-lg shadow-coral/25">Xem thực đơn</button>
+                <button type="button" onClick={() => document.getElementById("menu-list")?.scrollIntoView({ behavior: "smooth" })} className="mt-5 w-fit rounded-full bg-brand px-4 py-2.5 text-xs font-black shadow-lg shadow-brand/25">Xem thực đơn</button>
               </div>
             </section>
 
@@ -447,14 +447,14 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
             <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
               <label className="relative min-w-0 flex-1">
                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm món trong thực đơn" className="h-12 w-full rounded-2xl border border-slate-200 bg-white pl-11 pr-4 text-sm outline-none transition focus:border-coral focus:ring-4 focus:ring-coral/10" />
+                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Tìm món trong thực đơn" className="h-12 w-full rounded-2xl border border-slate-200 bg-white pl-11 pr-4 text-sm outline-none transition focus:border-brand focus:ring-4 focus:ring-brand/10" />
               </label>
               <button onClick={requestStaff} disabled={staffCallBusy||staffCallSent} className="hidden h-12 items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 text-sm font-bold text-slate-600 disabled:opacity-60 sm:inline-flex"><ConciergeBell size={18} /> {staffCallBusy?"Đang gọi...":staffCallSent?"Đã báo nhân viên":"Gọi nhân viên"}</button>
             </div>
 
             <div className="no-scrollbar mt-4 flex gap-2 overflow-x-auto pb-1">
               {categories.map((item) => (
-                <button key={item} onClick={() => setCategory(item)} className={`whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-bold transition ${category === item ? "bg-coral text-white shadow-lg shadow-coral/20" : "border border-slate-200 bg-white text-slate-500 hover:border-coral/40"}`}>{item}</button>
+                <button key={item} onClick={() => setCategory(item)} className={`whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-bold transition ${category === item ? "bg-brand text-white shadow-lg shadow-brand/20" : "border border-slate-200 bg-white text-slate-500 hover:border-brand/40"}`}>{item}</button>
               ))}
             </div>
 
@@ -487,24 +487,24 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
             )}
 
             <div id="menu-list" className="mt-7 flex scroll-mt-24 items-end justify-between">
-              <div><p className="text-xs font-bold uppercase tracking-[0.18em] text-coral">Khám phá</p><h2 className="mt-1 text-2xl font-black">{category === "Tất cả" ? "Món nổi bật" : category}</h2></div>
+              <div><p className="text-xs font-bold uppercase tracking-[0.18em] text-brand">Khám phá</p><h2 className="mt-1 text-2xl font-black">{category === "Tất cả" ? "Món nổi bật" : category}</h2></div>
               <span className="text-sm text-slate-400">{filteredItems.length} món</span>
             </div>
 
             {filteredItems.length ? (
               <div className="mt-4 grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
                 {filteredItems.map((item) => (
-                  <article key={item.id} className="group flex min-h-40 gap-3 rounded-[24px] border border-slate-200/90 bg-white p-3 shadow-sm transition hover:-translate-y-0.5 hover:border-coral/20 hover:shadow-xl hover:shadow-slate-200/60 sm:gap-4 md:flex-col">
+                  <article key={item.id} className="group flex min-h-40 gap-3 rounded-[24px] border border-slate-200/90 bg-white p-3 shadow-sm transition hover:-translate-y-0.5 hover:border-brand/20 hover:shadow-xl hover:shadow-slate-200/60 sm:gap-4 md:flex-col">
                     <button onClick={() => openDetail(item)} className="shrink-0 text-left md:w-full" aria-label={`Xem ${item.name}`}><FoodArtwork item={item} variant="card" /></button>
                     <div className="flex min-w-0 flex-1 flex-col py-0.5 md:px-2 md:pb-2">
                       <div className="flex items-start justify-between gap-2">
-                        <button onClick={() => openDetail(item)} className="text-left text-[15px] font-black leading-5 hover:text-coral sm:text-base">{item.name}</button>
-                        {item.badge && <span className="hidden shrink-0 rounded-full bg-coral/10 px-2.5 py-1 text-[10px] font-bold text-coral sm:inline">{item.badge}</span>}
+                        <button onClick={() => openDetail(item)} className="text-left text-[15px] font-black leading-5 hover:text-brand sm:text-base">{item.name}</button>
+                        {item.badge && <span className="hidden shrink-0 rounded-full bg-brand/10 px-2.5 py-1 text-[10px] font-bold text-brand sm:inline">{item.badge}</span>}
                       </div>
                       <p className="mt-1.5 line-clamp-3 text-[11px] leading-[1.55] text-slate-500 sm:text-xs sm:leading-5 md:line-clamp-2">{item.description}</p>
                       <div className="mt-auto flex items-center justify-between pt-3">
-                        <span className="text-[15px] font-black text-coral sm:text-base">{formatMenuPrice(item)}</span>
-                        <button onClick={() => openDetail(item)} className="grid h-9 w-9 place-items-center rounded-full bg-coral text-white shadow-md shadow-coral/20 transition group-hover:scale-105" aria-label={`Thêm ${item.name}`}><Plus size={18} /></button>
+                        <span className="text-[15px] font-black text-brand sm:text-base">{formatMenuPrice(item)}</span>
+                        <button onClick={() => openDetail(item)} className="grid h-9 w-9 place-items-center rounded-full bg-brand text-white shadow-md shadow-brand/20 transition group-hover:scale-105" aria-label={`Thêm ${item.name}`}><Plus size={18} /></button>
                       </div>
                     </div>
                   </article>
@@ -522,8 +522,8 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
       </div>
 
       <nav className="fixed inset-x-0 bottom-0 z-30 mx-auto grid max-w-md grid-cols-3 border-t border-slate-200 bg-white/95 px-4 pb-[max(10px,env(safe-area-inset-bottom))] pt-2 shadow-[0_-8px_30px_rgba(15,23,42,0.08)] backdrop-blur-xl xl:hidden">
-        <button className="flex flex-col items-center gap-1 py-1 text-[11px] font-bold text-coral"><UtensilsCrossed size={20} /> Thực đơn</button>
-        <button onClick={() => setCartOpen(true)} className="relative flex flex-col items-center gap-1 py-1 text-[11px] font-semibold text-slate-500"><span className="relative"><ShoppingBag size={20} />{cartCount > 0 && <span className="absolute -right-3 -top-2 grid h-5 min-w-5 place-items-center rounded-full bg-coral px-1 text-[10px] font-bold text-white">{cartCount}</span>}</span>Giỏ hàng</button>
+        <button className="flex flex-col items-center gap-1 py-1 text-[11px] font-bold text-brand"><UtensilsCrossed size={20} /> Thực đơn</button>
+        <button onClick={() => setCartOpen(true)} className="relative flex flex-col items-center gap-1 py-1 text-[11px] font-semibold text-slate-500"><span className="relative"><ShoppingBag size={20} />{cartCount > 0 && <span className="absolute -right-3 -top-2 grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1 text-[10px] font-bold text-white">{cartCount}</span>}</span>Giỏ hàng</button>
         <button onClick={() => setOrdersOpen(true)} className="flex flex-col items-center gap-1 py-1 text-[11px] font-semibold text-slate-500"><ReceiptText size={20} /> Đơn của tôi</button>
       </nav>
 
@@ -546,16 +546,16 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
             <div className="p-5 sm:p-7">
               <div className="flex items-start justify-between gap-4">
                 <div><h2 className="text-2xl font-black">{selectedItem.name}</h2><p className="mt-2 text-sm leading-6 text-slate-500">{selectedItem.description}</p></div>
-                {selectedItem.badge && <span className="shrink-0 rounded-full bg-coral/10 px-3 py-1.5 text-xs font-bold text-coral">{selectedItem.badge}</span>}
+                {selectedItem.badge && <span className="shrink-0 rounded-full bg-brand/10 px-3 py-1.5 text-xs font-bold text-brand">{selectedItem.badge}</span>}
               </div>
-              <p className="mt-3 text-xl font-black text-coral">{formatMenuPrice(selectedItem)}</p>
+              <p className="mt-3 text-xl font-black text-brand">{formatMenuPrice(selectedItem)}</p>
 
               <div className="mt-6 border-t border-slate-100 pt-5">
-                <div className="flex justify-between"><h3 className="font-black">Khẩu phần</h3><span className="text-xs font-bold text-coral">{selectedItem.sizes.length > 1 ? "Chọn một cỡ" : "Một lựa chọn"}</span></div>
+                <div className="flex justify-between"><h3 className="font-black">Khẩu phần</h3><span className="text-xs font-bold text-brand">{selectedItem.sizes.length > 1 ? "Chọn một cỡ" : "Một lựa chọn"}</span></div>
                 <div className="mt-3 grid grid-cols-3 gap-2">
-                  {selectedItem.sizes.length === 1 ? <div className="col-span-3 flex items-center justify-between rounded-2xl border border-coral/30 bg-coral/5 p-3"><span className="text-sm font-black text-coral">{selectedItem.sizes[0].name}</span><span className="text-sm font-bold">{formatPrice(selectedItem.sizes[0].price)}</span></div> : selectedItem.sizes.map(({name:size,price}) => (
-                    <button key={size} onClick={() => setSelectedSize(size)} className={`rounded-2xl border p-3 text-left transition ${selectedSize === size ? "border-coral bg-coral/5 ring-2 ring-coral/10" : "border-slate-200"}`}>
-                      <span className={`block text-sm font-black ${selectedSize === size ? "text-coral" : ""}`}>{size}</span>
+                  {selectedItem.sizes.length === 1 ? <div className="col-span-3 flex items-center justify-between rounded-2xl border border-brand/30 bg-brand/5 p-3"><span className="text-sm font-black text-brand">{selectedItem.sizes[0].name}</span><span className="text-sm font-bold">{formatPrice(selectedItem.sizes[0].price)}</span></div> : selectedItem.sizes.map(({name:size,price}) => (
+                    <button key={size} onClick={() => setSelectedSize(size)} className={`rounded-2xl border p-3 text-left transition ${selectedSize === size ? "border-brand bg-brand/5 ring-2 ring-brand/10" : "border-slate-200"}`}>
+                      <span className={`block text-sm font-black ${selectedSize === size ? "text-brand" : ""}`}>{size}</span>
                       <span className="mt-1 block text-[11px] text-slate-400">{formatPrice(price)}</span>
                     </button>
                   ))}
@@ -569,7 +569,7 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
                     const checked = extras.includes(extra);
                     return (
                       <button key={extra} onClick={() => setExtras((current) => checked ? current.filter((value) => value !== extra) : [...current, extra])} className="flex w-full items-center justify-between rounded-xl px-1 py-3 text-sm">
-                        <span className="flex items-center gap-3"><span className={`grid h-5 w-5 place-items-center rounded-md border ${checked ? "border-coral bg-coral text-white" : "border-slate-300"}`}>{checked && <Check size={13} />}</span>{extra}</span>
+                        <span className="flex items-center gap-3"><span className={`grid h-5 w-5 place-items-center rounded-md border ${checked ? "border-brand bg-brand text-white" : "border-slate-300"}`}>{checked && <Check size={13} />}</span>{extra}</span>
                         <span className="text-slate-500">+{formatPrice(price)}</span>
                       </button>
                     );
@@ -577,8 +577,8 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
                 </div> : <p className="mt-2 rounded-xl bg-slate-50 px-3 py-3 text-xs leading-5 text-slate-500">Món này chưa có lựa chọn thêm.</p>}
               </div>
 
-              <label className="mt-5 block"><span className="font-black">Ghi chú cho bếp</span><textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="Ví dụ: không hành, ít cay..." className="mt-3 min-h-20 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm outline-none focus:border-coral" /></label>
-              <div className="mt-6 flex items-center gap-3"><QuantityControl value={detailQuantity} onChange={(value) => setDetailQuantity(Math.max(1, value))} /><button onClick={addSelectedItem} className="h-12 flex-1 rounded-2xl bg-coral px-4 text-sm font-black text-white shadow-lg shadow-coral/20">Thêm vào giỏ · {formatPrice(selectedPrice * detailQuantity)}</button></div>
+              <label className="mt-5 block"><span className="font-black">Ghi chú cho bếp</span><textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="Ví dụ: không hành, ít cay..." className="mt-3 min-h-20 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm outline-none focus:border-brand" /></label>
+              <div className="mt-6 flex items-center gap-3"><QuantityControl value={detailQuantity} onChange={(value) => setDetailQuantity(Math.max(1, value))} /><button onClick={addSelectedItem} className="h-12 flex-1 rounded-2xl bg-brand px-4 text-sm font-black text-white shadow-lg shadow-brand/20">Thêm vào giỏ · {formatPrice(selectedPrice * detailQuantity)}</button></div>
             </div>
           </div>
         </div>
@@ -600,8 +600,8 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
             <h2 className="mt-5 text-2xl font-black">Đã gửi món đến bếp!</h2>
             <p className="mt-2 text-sm leading-6 text-slate-500">Đơn {orderCode ? `#${orderCode}` : ""} của {tableName} đã được ghi nhận. Bếp sẽ bắt đầu chuẩn bị trong ít phút.</p>
             <div className="mt-5 flex items-center justify-center gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-sm font-bold text-amber-700"><ChefHat size={18} /> Trạng thái: Đơn mới</div>
-            <button onClick={() => setOrderPlaced(false)} className="mt-5 h-12 w-full rounded-2xl bg-coral font-black text-white">Tiếp tục xem thực đơn</button>
-            <button onClick={() => { setOrderPlaced(false); setOrdersOpen(true); }} className="mt-3 h-12 w-full rounded-2xl border border-coral font-black text-coral">Xem đơn của tôi</button>
+            <button onClick={() => setOrderPlaced(false)} className="mt-5 h-12 w-full rounded-2xl bg-brand font-black text-white">Tiếp tục xem thực đơn</button>
+            <button onClick={() => { setOrderPlaced(false); setOrdersOpen(true); }} className="mt-3 h-12 w-full rounded-2xl border border-brand font-black text-brand">Xem đơn của tôi</button>
           </div>
         </div>
       )}
@@ -623,8 +623,8 @@ function CartPanel({ tableName, cart, subtotal, onQuantityChange, onOrder, isOrd
   return (
     <div className="sticky top-0 flex min-h-screen flex-col px-5 py-6">
       <div className="pr-12 xl:pr-0">
-        <p className="text-xs font-bold uppercase tracking-[0.18em] text-coral">{tableName}</p>
-        <div className="mt-1 flex items-center justify-between"><h2 className="text-2xl font-black">Giỏ hàng</h2><span className="rounded-full bg-coral/10 px-3 py-1 text-xs font-bold text-coral">{cart.reduce((sum, item) => sum + item.quantity, 0)} món</span></div>
+        <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand">{tableName}</p>
+        <div className="mt-1 flex items-center justify-between"><h2 className="text-2xl font-black">Giỏ hàng</h2><span className="rounded-full bg-brand/10 px-3 py-1 text-xs font-bold text-brand">{cart.reduce((sum, item) => sum + item.quantity, 0)} món</span></div>
       </div>
 
       {cart.length ? (
@@ -638,20 +638,20 @@ function CartPanel({ tableName, cart, subtotal, onQuantityChange, onOrder, isOrd
                     <p className="font-black leading-5">{cartItem.item.name}</p>
                     <p className="mt-1 truncate text-xs text-slate-400">Khẩu phần {cartItem.size}{cartItem.extras.length ? ` · ${cartItem.extras.join(", ")}` : ""}</p>
                     {cartItem.note && <p className="mt-1 truncate text-xs text-slate-500">Ghi chú: {cartItem.note}</p>}
-                    <div className="mt-3 flex items-center justify-between"><span className="font-black text-coral">{formatPrice(cartItem.unitPrice)}</span><QuantityControl value={cartItem.quantity} onChange={(value) => onQuantityChange(cartItem.key, value)} /></div>
+                    <div className="mt-3 flex items-center justify-between"><span className="font-black text-brand">{formatPrice(cartItem.unitPrice)}</span><QuantityControl value={cartItem.quantity} onChange={(value) => onQuantityChange(cartItem.key, value)} /></div>
                   </div>
                 </div>
               </article>
             ))}
           </div>
-          <label className="mt-5 block"><span className="text-sm font-black">Ghi chú đơn hàng</span><textarea value={customerNote} onChange={event=>onCustomerNoteChange(event.target.value)} maxLength={1000} placeholder="Ví dụ: phục vụ món nóng trước" className="mt-2 min-h-20 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm outline-none focus:border-coral" /><span className="mt-1 block text-right text-[11px] text-slate-400">{customerNote.length}/1000 · Gửi cùng đơn đến nhân viên</span></label>
+          <label className="mt-5 block"><span className="text-sm font-black">Ghi chú đơn hàng</span><textarea value={customerNote} onChange={event=>onCustomerNoteChange(event.target.value)} maxLength={1000} placeholder="Ví dụ: phục vụ món nóng trước" className="mt-2 min-h-20 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm outline-none focus:border-brand" /><span className="mt-1 block text-right text-[11px] text-slate-400">{customerNote.length}/1000 · Gửi cùng đơn đến nhân viên</span></label>
           <div className="mt-5 rounded-2xl bg-slate-50 p-4">
             <div className="flex justify-between text-sm text-slate-500"><span>Tạm tính</span><span>{formatPrice(subtotal)}</span></div>
             <div className="mt-2 flex justify-between text-sm text-slate-500"><span>Phí phục vụ</span><span className="text-emerald-600">0đ</span></div>
-            <div className="mt-4 flex justify-between border-t border-slate-200 pt-4"><span className="font-black">Tổng cộng</span><span className="text-xl font-black text-coral">{formatPrice(subtotal)}</span></div>
+            <div className="mt-4 flex justify-between border-t border-slate-200 pt-4"><span className="font-black">Tổng cộng</span><span className="text-xl font-black text-brand">{formatPrice(subtotal)}</span></div>
           </div>
           {orderError && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{orderError}</p>}
-          <button disabled={isOrdering} onClick={onOrder} className="mt-5 w-full rounded-2xl bg-coral px-4 py-3.5 font-black text-white shadow-lg shadow-coral/20 disabled:cursor-not-allowed disabled:opacity-60">{isOrdering ? "Đang gửi đơn..." : "Xác nhận gọi món"}</button>
+          <button disabled={isOrdering} onClick={onOrder} className="mt-5 w-full rounded-2xl bg-brand px-4 py-3.5 font-black text-white shadow-lg shadow-brand/20 disabled:cursor-not-allowed disabled:opacity-60">{isOrdering ? "Đang gửi đơn..." : "Xác nhận gọi món"}</button>
           <p className="mt-3 text-center text-xs leading-5 text-slate-400">Bạn có thể gọi thêm món trong cùng phiên bàn sau khi xác nhận.</p>
         </>
       ) : (

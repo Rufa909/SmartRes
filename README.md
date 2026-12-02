@@ -97,17 +97,28 @@ Mã nguồn script trong `scripts/` được commit chung cho nhóm. Ảnh trong
 trong `tools/`. Khi pull lần đầu commit gỡ QR khỏi Git, chạy lại `npm run dev:customer`
 để tạo lại ảnh. Mỗi lần chạy lệnh này, QR được cập nhật theo IP hiện tại.
 
-## Chạy trang khách và QR bàn
+## Chạy toàn bộ dịch vụ phát triển
 
-Chạy một lệnh tại thư mục gốc:
+Sau khi cài dependencies, cấu hình MySQL và chạy `npm run setup:customer` lần đầu,
+mở PowerShell ở thư mục gốc `D:\DoAn4\SmartRes` rồi chạy:
 
 ```powershell
-npm run dev:customer
+npm run dev:all
 ```
 
-Lệnh này tạo lại QR theo IP hiện tại rồi chạy đồng thời Customer API và web. Chờ khi
-Next.js báo `Ready`, sau đó mở URL được in ra trong `apps/web/public/qr/index.html`
-hoặc quét ảnh QR mới. Máy tính và điện thoại phải cùng Wi-Fi.
+Lệnh này chạy đồng thời Customer API, web khách, API nhân viên/bếp/thu ngân và tạo lại
+QR theo IP hiện tại. Chờ log `Ready` của web và log API; nhấn `Ctrl+C` một lần để dừng
+cả nhóm dịch vụ. Nếu chỉ cần web khách và QR, vẫn có thể chạy `npm run dev:customer`.
+
+Flutter là ứng dụng riêng, cần mở terminal thứ hai để chạy máy ảo/app:
+
+```powershell
+cd smartresapp
+flutter run
+```
+
+AI service Python không nằm trong `dev:all`; chạy riêng theo hướng dẫn ở mục bên dưới
+nếu cần chatbot AI.
 
 Terminal sẽ in link `http://<IP-máy>:3000/qr/index.html` để xem/in bộ QR. Script ưu
 tiên Wi-Fi và bỏ qua Radmin VPN/adapter ảo. Nếu máy có nhiều mạng hoặc dùng domain,
