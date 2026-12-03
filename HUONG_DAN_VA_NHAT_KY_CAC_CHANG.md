@@ -644,3 +644,31 @@ Màn hình thu ngân và API thu tiền đã có từ chặng trước, nhưng t
 **Cấu hình:** thêm package Flutter `image_picker`; thêm mô tả quyền thư viện ảnh cho iOS. Tắt Kotlin incremental compilation để tránh lỗi cache khi mã package nằm ở ổ C: còn dự án ở ổ D:.
 
 **Đã kiểm tra:** `npm --workspace apps/api run typecheck` đạt; Flutter analyzer không còn cảnh báo; APK Android debug build thành công tại `smartresapp/build/app/outputs/flutter-apk/app-debug.apk`. Chưa thao tác chọn ảnh thực tế trên emulator trong phiên này.
+### Rà soát luồng đặt món khách hàng và giao diện web — 03/12/2026
+
+**Phát hiện:** khi bàn không thể nhận món (ví dụ bàn đang chờ thanh toán), trang vẫn để nút thêm món và giỏ hàng trông như hoạt động bình thường; chỉ API từ chối lúc gửi đơn. Trên màn hình điện thoại, nút chatbot nổi có nhãn che một phần thẻ món.
+
+**Đã sửa:** trang vẫn cho xem thực đơn nhưng tắt thao tác thêm món và xác nhận đơn khi chưa có phiên bàn hợp lệ; màn chi tiết món, giỏ hàng và gợi ý chatbot đều nêu rõ cần nhân viên mở bàn/hoàn tất thanh toán. Trạng thái ở thanh đầu trang đổi sang “Chỉ xem thực đơn” với màu cảnh báo dễ nhận ra. Nếu API trả trạng thái cần nhân viên xử lý, nút thử lại nói rõ phải thử sau khi nhân viên xử lý. Trên điện thoại giữ mục Trợ lý trong thanh điều hướng dưới và thêm nút nổi icon ở góc phải dưới theo yêu cầu; desktop giữ nút trợ lý nổi có nhãn.
+
+**Đã kiểm tra:** mở trực tiếp web app tại bàn A01 đang chờ thanh toán, xác nhận trang hiện đúng trạng thái chỉ xem; mở chi tiết món xác nhận nút gọi món bị vô hiệu và giải thích hiển thị; kiểm tra thanh điều hướng 4 mục, mở rồi đóng trợ lý và khôi phục trang. `npm --workspace apps/web run typecheck` và `git diff --check` đạt. Không gửi đơn hay tạo giao dịch.
+
+**Cần xử lý dữ liệu thực đơn:** web đang hiển thị một món có tên “haha”. Đây là nội dung dữ liệu menu đang bật, không phải lỗi hiển thị; cần quản lý đổi tên hoặc ngừng bán món đó trong dữ liệu nếu đây là món thử.
+### Chỉnh nút trợ lý nổi và căn cụm biểu tượng đầu trang — 03/12/2026
+
+- Giữ mục **Trợ lý** trong thanh điều hướng dưới, đồng thời thêm nút nổi icon ở góc phải dưới màn điện thoại; trên màn lớn nút nổi vẫn có nhãn.
+- Gom nút chuông **Gọi nhân viên** và giỏ hàng thành một cụm bên phải của thanh đầu trang, khoảng cách đều để chuông không bị kéo ra giữa màn hình.
+- Đã xem lại trực tiếp trang A01 trên web app: hai icon đầu trang đứng thành cụm bên phải; nút trợ lý nổi và mục Trợ lý đều hiển thị. `npm --workspace apps/web run typecheck` và `git diff --check` đạt.
+### Đổi tên trợ lý đặt món thành Gợi ý món — 03/12/2026
+
+- Đổi nhãn mục thanh dưới và nút nổi thành **Gợi ý món**; đổi tiêu đề cửa sổ thành **Gợi ý món cho bạn**, phụ đề **Từ thực đơn nhà hàng**.
+- Thay biểu tượng Gemini bằng biểu tượng dụng cụ ăn để tên và hình ảnh cùng hợp ngữ cảnh nhà hàng.
+- Đã kiểm tra trên web app: mục thanh dưới mở đúng cửa sổ mang tên mới; đóng cửa sổ bình thường. `npm --workspace apps/web run typecheck` đạt.
+
+### Biên tập nội dung web đặt món theo giọng nhà hàng — 03/12/2026
+
+- Rà và viết lại lời giới thiệu thực đơn, thông báo gửi món thành công, lời nhắn cho nhà hàng, trạng thái bàn, xem món đã gọi, gọi nhân viên và các lỗi thường gặp theo cách nói trực tiếp với khách.
+- Đổi các cụm kỹ thuật như **phiên bàn**, **đối soát**, **đang chờ SePay** và nhãn triển khai **Gemini/Theo quy tắc** thành lời giải thích dễ hiểu; khách vẫn thấy hướng dẫn cần thiết cho QR, Wi-Fi và chuyển khoản.
+- Cập nhật lời gợi ý món của chatbot để tự nhiên hơn, đồng thời giữ nguyên lưu ý hỏi nhân viên về thành phần và nguy cơ dị ứng vì dữ liệu thực đơn không xác nhận được an toàn dị ứng.
+- Chỉ thay mô tả mặc định khi một món chưa có mô tả; tên, giá, ảnh và mô tả đang lấy từ cơ sở dữ liệu được giữ nguyên để tránh tự bịa thông tin món ăn.
+- Đổi mô tả metadata của web sang tiếng Việt. Chưa chỉnh tên món thử **“haha”** vì đó là dữ liệu menu thật trong database; quản lý cần đổi tên hoặc ngừng bán món này.
+- Đã chạy kiểm tra TypeScript cho web/API và rà `git diff --check`; không sửa dữ liệu database hay tạo giao dịch thanh toán.

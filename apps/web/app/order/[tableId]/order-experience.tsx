@@ -8,6 +8,7 @@ import {
   Clock3,
   ConciergeBell,
   Minus,
+  MessageCircle,
   Plus,
   ReceiptText,
   Search,
@@ -178,6 +179,7 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
   const [customerNote, setCustomerNote] = useState("");
   const [cartOpen, setCartOpen] = useState(false);
   const [ordersOpen, setOrdersOpen] = useState(false);
+  const [chatbotOpen, setChatbotOpen] = useState(false);
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [liveMenuItems, setLiveMenuItems] = useState<MenuItem[]>([]);
   const [popularItems, setPopularItems] = useState<PopularMenuItem[]>([]);
@@ -196,7 +198,7 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
 
   async function requestStaff() {
     if (staffCallBusy || staffCallSent) return;
-    if (!token) {setStaffCallError('Bàn chưa mở lượt phục vụ. Vui lòng báo nhân viên trực tiếp.');return;}
+    if (!token) {setStaffCallError('Bàn đang chờ nhân viên hỗ trợ. Bạn vui lòng báo nhân viên tại quán nhé.');return;}
     setStaffCallBusy(true);
     setStaffCallError(null);
     try {
@@ -229,7 +231,7 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
             return {
               id: item.id,
               name: item.name,
-              description: item.description || localVisual?.description || "Món ăn được chuẩn bị tươi ngon tại nhà hàng.",
+              description: item.description || localVisual?.description || "Một lựa chọn hấp dẫn đang chờ bạn khám phá.",
               price: Number(item.price),
               sizes: item.sizes?.length ? item.sizes.map(size=>({name:size.name,price:Number(size.price)})) : [{name:"Tiêu chuẩn",price:Number(item.price)}],
               extras: item.extras?.map(extra=>({name:extra.name,price:Number(extra.price)}))??[],
@@ -250,7 +252,7 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
           setMenuError(null);
         }
       })
-      .catch(() => { if (!cancelled) setMenuError("Chưa kết nối được máy chủ. Vui lòng thử lại sau."); })
+      .catch(() => { if (!cancelled) setMenuError("Thực đơn chưa tải được. Mời bạn thử lại sau ít phút."); })
       .finally(()=>{fetching=false;});
     }
     reloadMenu();
@@ -285,6 +287,7 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
 
   const cartCount = cart.reduce((sum, cartItem) => sum + cartItem.quantity, 0);
   const subtotal = cart.reduce((sum, cartItem) => sum + cartItem.unitPrice * cartItem.quantity, 0);
+  const canOrder = Boolean(token);
 
   function openDetail(item: MenuItem) {
     setSelectedItem(item);
@@ -295,7 +298,7 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
   }
 
   function addSelectedItem() {
-    if (!selectedItem || orderLock.current) return;
+    if (!selectedItem || !token || orderLock.current) return;
     const extraTotal = extras.reduce((sum, extra) => sum + (selectedItem.extras.find(option=>option.name===extra)?.price??0), 0);
     const unitPrice = (selectedItem.sizes.find(size=>size.name===selectedSize)?.price??selectedItem.price) + extraTotal;
     const key = `${selectedItem.id}-${selectedSize}-${[...extras].sort().join("-")}-${note}`;
@@ -316,7 +319,7 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
   }
 
   function addChatbotSuggestion(suggestion: {id:number}) {
-    if (orderLock.current) return false;
+    if (!token || orderLock.current) return false;
     const item = liveMenuItems.find((candidate) => candidate.id === suggestion.id);
     if (!item) return false;
     const selectedSize=item.sizes.find(size=>size.name==="Vừa")?.name??item.sizes[0]?.name??"Tiêu chuẩn";
@@ -371,7 +374,7 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
     }
   }
 
-  const cartPanel = <CartPanel tableName={tableName} cart={cart} subtotal={subtotal} onQuantityChange={updateCartQuantity}
+  const cartPanel = <CartPanel tableName={tableName} cart={cart} subtotal={subtotal} canOrder={canOrder} onQuantityChange={updateCartQuantity}
     onOrder={placeOrder} isOrdering={isOrdering} orderError={orderError} customerNote={customerNote}
     onCustomerNoteChange={setCustomerNote} />;
 
@@ -389,7 +392,7 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
           <div className="mt-9 rounded-3xl bg-slate-950 p-5 text-white">
             <p className="text-xs uppercase tracking-[0.18em] text-white/50">Bạn đang ngồi tại</p>
             <p className="mt-2 text-2xl font-black">{tableName}</p>
-            <div className="mt-4 flex items-center gap-2 text-xs text-emerald-300"><span className="h-2 w-2 rounded-full bg-emerald-400" />{token ? 'Sẵn sàng gọi món' : 'Đang xem thực đơn'}</div>
+            <div className={`mt-4 flex items-center gap-2 text-xs ${token ? 'text-emerald-300' : 'text-amber-200'}`}><span className={`h-2 w-2 rounded-full ${token ? 'bg-emerald-400' : 'bg-amber-300'}`} />{token ? 'Sẵn sàng gọi món' : 'Chỉ xem thực đơn · cần nhân viên mở bàn'}</div>
           </div>
 
           <nav className="mt-8 space-y-2">
@@ -414,19 +417,21 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
             <div className="mx-auto flex max-w-5xl items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="grid h-10 w-10 place-items-center rounded-full bg-brand text-white xl:hidden"><UtensilsCrossed size={18} /></div>
-                <div><p className="text-lg font-black tracking-tight sm:text-xl">Thực đơn nhà hàng</p><p className="text-xs text-slate-500 xl:hidden">{tableName} · {token ? 'Đang phục vụ' : 'Xem thực đơn'}</p></div>
+                <div><p className="text-lg font-black tracking-tight sm:text-xl">Thực đơn nhà hàng</p><p className={`text-xs ${token ? 'text-slate-500' : 'font-semibold text-amber-700'} xl:hidden`}>{tableName} · {token ? 'Đang phục vụ' : 'Chỉ xem thực đơn'}</p></div>
               </div>
-              <button onClick={requestStaff} disabled={staffCallBusy||staffCallSent} className="grid h-11 w-11 place-items-center rounded-full bg-brand/10 text-brand disabled:opacity-60 sm:hidden" aria-label={staffCallSent?"Đã báo nhân viên":"Gọi nhân viên"}><ConciergeBell size={20} /></button>
-              <button onClick={() => setCartOpen(true)} className="relative grid h-11 w-11 place-items-center rounded-full bg-slate-100 text-slate-700 xl:hidden" aria-label="Mở giỏ hàng">
-                <ShoppingBag size={20} />
-                {cartCount > 0 && <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1 text-[10px] font-bold text-white">{cartCount}</span>}
-              </button>
-              <div className="hidden items-center gap-3 xl:flex"><span className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700"><Clock3 size={15} /> {token ? 'Bếp đang nhận món' : 'Xem thực đơn'}</span></div>
+              <div className="flex shrink-0 items-center gap-2 xl:hidden">
+                <button onClick={requestStaff} disabled={staffCallBusy||staffCallSent} className="grid h-11 w-11 place-items-center rounded-full bg-brand/10 text-brand disabled:opacity-60" aria-label={staffCallSent?"Đã báo nhân viên":"Gọi nhân viên"}><ConciergeBell size={20} /></button>
+                <button onClick={() => setCartOpen(true)} className="relative grid h-11 w-11 place-items-center rounded-full bg-slate-100 text-slate-700" aria-label="Mở giỏ hàng">
+                  <ShoppingBag size={20} />
+                  {cartCount > 0 && <span className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1 text-[10px] font-bold text-white">{cartCount}</span>}
+                </button>
+              </div>
+              <div className="hidden items-center gap-3 xl:flex"><span className={`inline-flex items-center gap-2 rounded-full px-3 py-2 text-xs font-bold ${token ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}`}><Clock3 size={15} /> {token ? 'Sẵn sàng gọi món' : 'Thực đơn · mời nhân viên hỗ trợ'}</span></div>
             </div>
           </header>
 
           <div className="mx-auto max-w-5xl px-4 py-5 sm:px-7 xl:px-8 xl:py-7">
-            {staffCallSent&&<p role="status" className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">Đã gửi yêu cầu đến nhân viên bàn {tableName}.</p>}
+            {staffCallSent&&<p role="status" className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">Nhân viên đã nhận được lời gọi tại {tableName}.</p>}
             {staffCallError&&<p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">{staffCallError}</p>}
             <section className="relative min-h-[230px] overflow-hidden rounded-[28px] bg-[#201b18] text-white sm:min-h-[280px]">
               {spotlightItems[0]?.imageUrl && (
@@ -435,9 +440,9 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
               <div className="absolute inset-0 bg-gradient-to-r from-[#201b18] via-[#201b18]/95 to-[#201b18]/10" />
               <div className="absolute inset-0 bg-gradient-to-t from-[#201b18]/80 via-transparent to-transparent sm:hidden" />
               <div className="relative z-10 flex min-h-[230px] max-w-[72%] flex-col justify-center px-5 py-7 sm:min-h-[280px] sm:max-w-[58%] sm:px-9">
-                <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-amber-200 backdrop-blur"><Sparkles size={14} /> {hasPopularRanking ? "Bán chạy 30 ngày" : "Gợi ý hôm nay"}</span>
+                <span className="inline-flex w-fit items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-amber-200 backdrop-blur"><Sparkles size={14} /> {hasPopularRanking ? "Món được yêu thích" : "Gợi ý hôm nay"}</span>
                 <h1 className="mt-4 text-2xl font-black leading-[1.08] sm:text-4xl">Bữa ngon bắt đầu từ món bạn thích</h1>
-                <p className="mt-3 max-w-md text-xs leading-5 text-white/70 sm:text-sm sm:leading-6">Xem ảnh món thật, chọn khẩu phần và gửi yêu cầu trực tiếp đến bếp.</p>
+                <p className="mt-3 max-w-md text-xs leading-5 text-white/70 sm:text-sm sm:leading-6">Khám phá thực đơn, chọn món yêu thích và thưởng thức ngay tại bàn.</p>
                 <button type="button" onClick={() => document.getElementById("menu-list")?.scrollIntoView({ behavior: "smooth" })} className="mt-5 w-fit rounded-full bg-brand px-4 py-2.5 text-xs font-black shadow-lg shadow-brand/25">Xem thực đơn</button>
               </div>
             </section>
@@ -462,10 +467,10 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
               <section className="mt-7" aria-labelledby="spotlight-title">
                 <div className="flex items-center justify-between">
                   <div>
-                    <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-amber-600"><TrendingUp size={14} /> {hasPopularRanking ? "Bán chạy 30 ngày" : "Gợi ý nổi bật"}</p>
+                    <p className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-[0.18em] text-amber-600"><TrendingUp size={14} /> {hasPopularRanking ? "Món được yêu thích" : "Gợi ý nổi bật"}</p>
                     <h2 id="spotlight-title" className="mt-1 text-xl font-black sm:text-2xl">{hasPopularRanking ? "Khách gọi nhiều nhất" : "Món đáng thử hôm nay"}</h2>
                   </div>
-                  <span className="text-xs text-slate-400">{hasPopularRanking ? "Từ hóa đơn đã thanh toán" : "Vuốt để xem"}</span>
+                  <span className="text-xs text-slate-400">{hasPopularRanking ? "Những món được thực khách yêu thích" : "Khám phá các món ngon"}</span>
                 </div>
                 <div className="no-scrollbar mt-3 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2">
                   {spotlightItems.map((item, index) => (
@@ -521,13 +526,14 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
         </aside>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 mx-auto grid max-w-md grid-cols-3 border-t border-slate-200 bg-white/95 px-4 pb-[max(10px,env(safe-area-inset-bottom))] pt-2 shadow-[0_-8px_30px_rgba(15,23,42,0.08)] backdrop-blur-xl xl:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-30 mx-auto grid max-w-md grid-cols-4 border-t border-slate-200 bg-white/95 px-3 pb-[max(10px,env(safe-area-inset-bottom))] pt-2 shadow-[0_-8px_30px_rgba(15,23,42,0.08)] backdrop-blur-xl xl:hidden">
         <button className="flex flex-col items-center gap-1 py-1 text-[11px] font-bold text-brand"><UtensilsCrossed size={20} /> Thực đơn</button>
         <button onClick={() => setCartOpen(true)} className="relative flex flex-col items-center gap-1 py-1 text-[11px] font-semibold text-slate-500"><span className="relative"><ShoppingBag size={20} />{cartCount > 0 && <span className="absolute -right-3 -top-2 grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1 text-[10px] font-bold text-white">{cartCount}</span>}</span>Giỏ hàng</button>
         <button onClick={() => setOrdersOpen(true)} className="flex flex-col items-center gap-1 py-1 text-[11px] font-semibold text-slate-500"><ReceiptText size={20} /> Đơn của tôi</button>
+        <button onClick={() => setChatbotOpen(true)} className="flex flex-col items-center gap-1 py-1 text-[11px] font-semibold text-slate-500"><MessageCircle size={20} /> Gợi ý món</button>
       </nav>
 
-      <MenuChatbot cartItemIds={cart.map((line) => line.item.id)} onAdd={addChatbotSuggestion} />
+      <MenuChatbot cartItemIds={cart.map((line) => line.item.id)} canOrder={canOrder} open={chatbotOpen} onOpenChange={setChatbotOpen} onAdd={addChatbotSuggestion} />
       {ordersOpen && <CustomerOrdersDialog tableCode={tableId} token={token} onClose={() => setOrdersOpen(false)}
         onExpired={onExpired} transferEnabled={sepay.enabled} onStartTransfer={sepay.start}
         transferPanel={sepay.payment && <CustomerPaymentPanel key={sepay.payment.paymentCode} payment={sepay.payment}
@@ -577,8 +583,9 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
                 </div> : <p className="mt-2 rounded-xl bg-slate-50 px-3 py-3 text-xs leading-5 text-slate-500">Món này chưa có lựa chọn thêm.</p>}
               </div>
 
-              <label className="mt-5 block"><span className="font-black">Ghi chú cho bếp</span><textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="Ví dụ: không hành, ít cay..." className="mt-3 min-h-20 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm outline-none focus:border-brand" /></label>
-              <div className="mt-6 flex items-center gap-3"><QuantityControl value={detailQuantity} onChange={(value) => setDetailQuantity(Math.max(1, value))} /><button onClick={addSelectedItem} className="h-12 flex-1 rounded-2xl bg-brand px-4 text-sm font-black text-white shadow-lg shadow-brand/20">Thêm vào giỏ · {formatPrice(selectedPrice * detailQuantity)}</button></div>
+              <label className="mt-5 block"><span className="font-black">Yêu cầu riêng cho món này</span><textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="Ví dụ: không hành, ít cay..." className="mt-3 min-h-20 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50 p-4 text-sm outline-none focus:border-brand" /></label>
+              <div className="mt-6 flex items-center gap-3"><QuantityControl value={detailQuantity} onChange={(value) => setDetailQuantity(Math.max(1, value))} /><button disabled={!canOrder} onClick={addSelectedItem} className="h-12 flex-1 rounded-2xl bg-brand px-4 text-sm font-black text-white shadow-lg shadow-brand/20 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:shadow-none">{canOrder ? `Thêm vào giỏ · ${formatPrice(selectedPrice * detailQuantity)}` : 'Chưa thể gọi món'}</button></div>
+          {!canOrder && <p className="mt-2 text-xs leading-5 text-amber-800">Bàn đang chờ nhân viên hỗ trợ hoặc hoàn tất thanh toán. Bạn vui lòng báo nhân viên nhé.</p>}
             </div>
           </div>
         </div>
@@ -597,9 +604,9 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
         <div className="fixed inset-0 z-[60] grid place-items-center bg-slate-950/55 p-5 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Đặt món thành công">
           <div className="w-full max-w-sm rounded-[32px] bg-white p-7 text-center shadow-2xl">
             <div className="mx-auto grid h-20 w-20 place-items-center rounded-full bg-emerald-100 text-emerald-600"><CheckCircle2 size={40} /></div>
-            <h2 className="mt-5 text-2xl font-black">Đã gửi món đến bếp!</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-500">Đơn {orderCode ? `#${orderCode}` : ""} của {tableName} đã được ghi nhận. Bếp sẽ bắt đầu chuẩn bị trong ít phút.</p>
-            <div className="mt-5 flex items-center justify-center gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-sm font-bold text-amber-700"><ChefHat size={18} /> Trạng thái: Đơn mới</div>
+            <h2 className="mt-5 text-2xl font-black">Nhà hàng đã nhận món!</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-500">{orderCode ? `Mã đơn #${orderCode} · ` : ""}{tableName}. Món bạn chọn đã được gửi đến bếp. Chúc bạn có một bữa ăn thật ngon!</p>
+            <div className="mt-5 flex items-center justify-center gap-2 rounded-2xl bg-amber-50 px-4 py-3 text-sm font-bold text-amber-700"><ChefHat size={18} /> Đơn đang được chuyển đến bếp</div>
             <button onClick={() => setOrderPlaced(false)} className="mt-5 h-12 w-full rounded-2xl bg-brand font-black text-white">Tiếp tục xem thực đơn</button>
             <button onClick={() => { setOrderPlaced(false); setOrdersOpen(true); }} className="mt-3 h-12 w-full rounded-2xl border border-brand font-black text-brand">Xem đơn của tôi</button>
           </div>
@@ -609,10 +616,11 @@ function ActiveOrderExperience({ tableId, token, onExpired }: { tableId: string;
   );
 }
 
-function CartPanel({ tableName, cart, subtotal, onQuantityChange, onOrder, isOrdering, orderError, customerNote, onCustomerNoteChange }: {
+function CartPanel({ tableName, cart, subtotal, canOrder, onQuantityChange, onOrder, isOrdering, orderError, customerNote, onCustomerNoteChange }: {
   tableName:string;
   cart:CartItem[];
   subtotal:number;
+  canOrder:boolean;
   onQuantityChange:(key:string, quantity:number)=>void;
   onOrder:()=>void;
   isOrdering:boolean;
@@ -644,21 +652,21 @@ function CartPanel({ tableName, cart, subtotal, onQuantityChange, onOrder, isOrd
               </article>
             ))}
           </div>
-          <label className="mt-5 block"><span className="text-sm font-black">Ghi chú đơn hàng</span><textarea value={customerNote} onChange={event=>onCustomerNoteChange(event.target.value)} maxLength={1000} placeholder="Ví dụ: phục vụ món nóng trước" className="mt-2 min-h-20 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm outline-none focus:border-brand" /><span className="mt-1 block text-right text-[11px] text-slate-400">{customerNote.length}/1000 · Gửi cùng đơn đến nhân viên</span></label>
+          <label className="mt-5 block"><span className="text-sm font-black">Lời nhắn cho nhà hàng</span><textarea value={customerNote} onChange={event=>onCustomerNoteChange(event.target.value)} maxLength={1000} placeholder="Ví dụ: phục vụ món nóng trước" className="mt-2 min-h-20 w-full resize-none rounded-2xl border border-slate-200 bg-slate-50 p-3 text-sm outline-none focus:border-brand" /><span className="mt-1 block text-right text-[11px] text-slate-400">{customerNote.length}/1000 · Nhà hàng sẽ nhận được lời nhắn này</span></label>
           <div className="mt-5 rounded-2xl bg-slate-50 p-4">
             <div className="flex justify-between text-sm text-slate-500"><span>Tạm tính</span><span>{formatPrice(subtotal)}</span></div>
             <div className="mt-2 flex justify-between text-sm text-slate-500"><span>Phí phục vụ</span><span className="text-emerald-600">0đ</span></div>
             <div className="mt-4 flex justify-between border-t border-slate-200 pt-4"><span className="font-black">Tổng cộng</span><span className="text-xl font-black text-brand">{formatPrice(subtotal)}</span></div>
           </div>
           {orderError && <p className="mt-4 rounded-xl bg-red-50 px-3 py-2 text-sm font-semibold text-red-700">{orderError}</p>}
-          <button disabled={isOrdering} onClick={onOrder} className="mt-5 w-full rounded-2xl bg-brand px-4 py-3.5 font-black text-white shadow-lg shadow-brand/20 disabled:cursor-not-allowed disabled:opacity-60">{isOrdering ? "Đang gửi đơn..." : "Xác nhận gọi món"}</button>
-          <p className="mt-3 text-center text-xs leading-5 text-slate-400">Bạn có thể gọi thêm món trong cùng phiên bàn sau khi xác nhận.</p>
+          <button disabled={isOrdering || !canOrder} onClick={onOrder} className="mt-5 w-full rounded-2xl bg-brand px-4 py-3.5 font-black text-white shadow-lg shadow-brand/20 disabled:cursor-not-allowed disabled:opacity-60">{isOrdering ? "Đang gửi món..." : canOrder ? "Xác nhận gọi món" : "Vui lòng báo nhân viên"}</button>
+          <p className={`mt-3 text-center text-xs leading-5 ${canOrder ? 'text-slate-400' : 'text-amber-800'}`}>{canOrder ? "Bạn có thể gọi thêm món bất cứ lúc nào trong bữa ăn." : "Bàn đang chờ nhân viên hỗ trợ. Bạn vui lòng liên hệ nhân viên tại quán nhé."}</p>
         </>
       ) : (
         <div className="flex flex-1 flex-col items-center justify-center py-16 text-center">
           <div className="grid h-20 w-20 place-items-center rounded-full bg-slate-100 text-slate-300"><ShoppingBag size={34} /></div>
           <h3 className="mt-5 text-lg font-black">Giỏ hàng đang trống</h3>
-          <p className="mt-2 max-w-xs text-sm leading-6 text-slate-500">Chọn một món trong thực đơn để bắt đầu gọi món cho {tableName}.</p>
+          <p className="mt-2 max-w-xs text-sm leading-6 text-slate-500">{canOrder ? `Chọn món bạn yêu thích để bắt đầu bữa ăn tại ${tableName}.` : 'Bạn vẫn có thể xem thực đơn. Nhân viên sẽ hỗ trợ bạn gọi món tại bàn.'}</p>
         </div>
       )}
     </div>

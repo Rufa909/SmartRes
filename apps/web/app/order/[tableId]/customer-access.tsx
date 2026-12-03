@@ -11,9 +11,10 @@ export function CustomerAccess({tableCode, children}: {
   const key=`smartres-customer:${tableCode}`;
   const paidVisitKey=`smartres-paid-visit:${tableCode}`;
   const [token,setToken]=useState('');
-  const [message,setMessage]=useState('Đang kết nối bàn...');
+  const [message,setMessage]=useState('Đang chuẩn bị thực đơn...');
   const [retry,setRetry]=useState(0);
   const [paidVisit,setPaidVisit]=useState(false);
+  const [requiresStaff,setRequiresStaff]=useState(false);
   const ended=useRef(false);
   function expired(paid = false) {
     ended.current=true;
@@ -23,7 +24,7 @@ export function CustomerAccess({tableCode, children}: {
     } catch {}
     if (paid) setPaidVisit(true);
     setToken('');
-    setMessage('Lượt ăn đã kết thúc. Quét lại QR trên bàn để bắt đầu lượt mới.');
+    setMessage('Bữa ăn vừa kết thúc. Quét mã QR trên bàn khi bạn sẵn sàng cho lượt tiếp theo nhé.');
   }
   useEffect(() => {
     let active=true;
@@ -44,7 +45,10 @@ export function CustomerAccess({tableCode, children}: {
             current='';
             try {sessionStorage.removeItem(key);} catch {}
             if (token) {expired();return;}
-          } else throw new Error('Không kết nối được bàn. Hãy kiểm tra Wi-Fi nhà hàng.');
+          } else if (checked.status===403) {
+            setRequiresStaff(true);
+      throw new Error('Bàn đang chờ nhân viên hỗ trợ hoặc hoàn tất thanh toán. Bạn vui lòng báo nhân viên nhé.');
+      } else throw new Error('Chưa mở được thực đơn. Bạn hãy kiểm tra Wi-Fi của nhà hàng rồi thử lại nhé.');
         }
         // Refresh keeps a completed visit closed and restores any pending payment result.
         try {
@@ -55,15 +59,19 @@ export function CustomerAccess({tableCode, children}: {
           method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({tableCode}),
           signal:AbortSignal.timeout(10000),
         });
-        if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('Hãy kết nối Wi-Fi nhà hàng để gọi món.');
+        if (!response.headers.get('content-type')?.includes('application/json')) throw new Error('Để gọi món, bạn hãy kết nối Wi-Fi của nhà hàng rồi quét lại mã QR nhé.');
         const data=await response.json() as {token?:string;message?:string};
         if (!active) return;
-        if (!response.ok || !data.token) throw new Error(data.message || 'Chưa kết nối được bàn.');
+        if (!response.ok || !data.token) {
+          if (response.status===403) setRequiresStaff(true);
+          throw new Error(data.message || 'Chưa mở được thực đơn cho bàn này. Bạn vui lòng thử lại nhé.');
+        }
         current=data.token;
+        setRequiresStaff(false);
         try {sessionStorage.setItem(key,current);} catch {}
         setToken(current);setMessage('');
       } catch(e) {
-        if (active) setMessage(e instanceof Error ? e.message : 'Chưa kết nối được bàn. Vui lòng thử lại.');
+        if (active) setMessage(e instanceof Error ? e.message : 'Chưa mở được thực đơn. Bạn vui lòng thử lại nhé.');
       } finally {checking=false;}
     }
     void connect();
@@ -78,7 +86,7 @@ export function CustomerAccess({tableCode, children}: {
         try {sessionStorage.removeItem(paidVisitKey);} catch {}
         window.location.reload();
       }}>Bắt đầu lượt mới</button>}
-      {!ended.current && <button className="font-bold underline" onClick={()=>setRetry(n=>n+1)}>Thử kết nối lại</button>}
+      {!ended.current && <button className="font-bold underline" onClick={()=>setRetry(n=>n+1)}>{requiresStaff ? 'Thử lại sau khi nhân viên hỗ trợ' : 'Thử lại'}</button>}
     </div>}
     {children(token,expired)}
   </>;

@@ -43,7 +43,7 @@ export function answerFromMenu(
   const words = menuWords(message);
   // Menu descriptions are not verified allergen or cross-contact data.
   if (/\bdi ung\b/.test(words)) return {
-    reply: "Mình chưa có dữ liệu để xác nhận món phù hợp với người dị ứng. Bạn hỏi trực tiếp nhân viên về thành phần và nguy cơ nhiễm chéo trước khi gọi món nhé.",
+    reply: "Mình chưa thể xác nhận món an toàn cho người dị ứng. Để yên tâm, bạn vui lòng hỏi nhân viên về thành phần và cách chế biến trước khi gọi món nhé.",
     suggestions: [],
   };
 
@@ -51,7 +51,7 @@ export function answerFromMenu(
   const hasBudget = Boolean(budget) || /\bngan sach\b/.test(words);
   const hasOptions = /\b(?:(?:phan|mon|tuy chon) them|phu thu|(?:phan|size|khau phan) (?:lon|nho|vua)|them (?!vao gio\b|thong tin\b))\b/.test(words);
   if (hasBudget && hasOptions) return {
-    reply: "Mình chưa đủ thông tin về khẩu phần hoặc món thêm để xác nhận tổng trong ngân sách. Bạn kiểm tra các tùy chọn và giá trong thực đơn nhé.",
+    reply: "Giá có thể thay đổi theo khẩu phần và món thêm. Bạn xem các lựa chọn trong thực đơn để biết tổng tiền chính xác nhé.",
     suggestions: [],
   };
 
@@ -90,7 +90,7 @@ export function answerFromMenu(
   const cents = quoted.reduce((sum, item) => sum + Math.round(Number(item.price) * 100), 0);
   if (!Number.isSafeInteger(cents)) return undefined;
   const total = cents / 100;
-  const summary = `${quoted.map((item) => `${item.name} (${formatPrice(Number(item.price))})`).join(" và ")} tạm tính ${formatPrice(total)} theo giá cơ bản, mỗi món một suất.`;
+  const summary = `${quoted.map((item) => `${item.name} (${formatPrice(Number(item.price))})`).join(" và ")} có giá tổng cộng ${formatPrice(total)} theo khẩu phần cơ bản, mỗi món một phần.`;
   if (hasBudget && !budget) return { reply: `${summary} Bạn cho mình biết mức ngân sách tối đa nhé.`, suggestions: [] };
   if (budget && (budget.exclusive ? total >= budget.value : total > budget.value)) return {
     reply: `${summary} Tổ hợp này không đáp ứng mức ngân sách ${budget.exclusive ? "dưới" : "tối đa"} ${formatPrice(budget.value)}.`,
@@ -115,7 +115,7 @@ export function replyToMenuQuestion(
 ): ChatReply {
   const text = normalize(message.trim());
   if (budgetLimit(text) || /\bngan sach\b/.test(text)) return {
-    reply: "Mình chưa thể kiểm tra các món phù hợp với ngân sách lúc này. Bạn có thể xem giá trong thực đơn hoặc hỏi nhân viên nhé.",
+    reply: "Mình chưa tìm được món phù hợp với mức chi này. Bạn xem giá trong thực đơn hoặc nhờ nhân viên tư vấn thêm nhé.",
     suggestions: [],
   };
   const available = menu.filter((item) => !cartItemIds.includes(item.id));
@@ -124,13 +124,13 @@ export function replyToMenuQuestion(
     return name.length >= 3 && (text.includes(name) || name.split(/\s+/).filter((word) => word.length > 2).every((word) => text.includes(word)));
   });
 
-  if (!menu.length) return { reply: "Hiện thực đơn chưa có món đang bán. Bạn thử hỏi nhân viên giúp nhé.", suggestions: [] };
+  if (!menu.length) return { reply: "Thực đơn hiện chưa có món để gợi ý. Bạn vui lòng hỏi nhân viên để được hỗ trợ nhé.", suggestions: [] };
 
   if (mentioned) {
     const price = Number(mentioned.price);
     const description = mentioned.description?.trim();
     return {
-      reply: `${mentioned.name} hiện có giá ${formatPrice(price)}.${description ? ` ${description}` : " Đây là món đang có trong thực đơn."}`,
+      reply: `${mentioned.name} có giá ${formatPrice(price)}.${description ? ` ${description}` : " Món này hiện có trong thực đơn."}`,
       suggestions: [{ id: mentioned.id, name: mentioned.name, price, description: description || mentioned.category, reason: "Món bạn vừa hỏi" }],
     };
   }
@@ -152,9 +152,9 @@ export function replyToMenuQuestion(
 
   const picks = candidates.slice(0, Math.min(3, candidates.length));
   const groupText = partySize ? `cho nhóm ${partySize} người` : "";
-  const lead = wantsDrink ? "Nếu bạn muốn đồ uống" : wantsVegetarian ? "Nếu bạn đang tìm món chay hoặc nhiều rau" : wantsLight ? "Nếu muốn ăn nhẹ hoặc tráng miệng" : wantsSpicy ? "Nếu bạn thích vị cay" : "Mình gợi ý vài món đang bán";
+  const lead = wantsDrink ? "Nếu bạn đang muốn chọn đồ uống" : wantsVegetarian ? "Nếu bạn đang tìm món chay hoặc nhiều rau" : wantsLight ? "Nếu bạn muốn ăn nhẹ hoặc dùng món tráng miệng" : wantsSpicy ? "Nếu bạn thích vị cay" : "Mời bạn tham khảo vài món được gợi ý";
   return {
-    reply: `${lead} ${groupText}, bạn có thể tham khảo các món dưới đây. Mình chỉ gợi ý món đang có trong thực đơn; bạn chọn món để thêm vào giỏ nhé.`,
+    reply: `${lead} ${groupText}, bạn có thể tham khảo những lựa chọn dưới đây. Chọn món yêu thích để thêm vào giỏ nhé.`,
     suggestions: picks.map(({ item }) => ({
       id: item.id,
       name: item.name,
