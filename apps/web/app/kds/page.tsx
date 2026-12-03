@@ -12,9 +12,9 @@ export default function KdsPage() {
         <div className="mx-auto flex max-w-6xl items-center justify-between">
           <div className="flex items-center gap-3">
             <ChefHat className="text-saffron" />
-            <h1 className="text-2xl font-semibold">Kitchen Display System</h1>
+            <h1 className="text-2xl font-semibold">Giao diện mẫu của bếp</h1>
           </div>
-          <button className="inline-flex items-center gap-2 rounded-md bg-saffron px-4 py-2 text-sm font-semibold text-ink">
+          <button disabled className="inline-flex items-center gap-2 rounded-md bg-saffron px-4 py-2 text-sm font-semibold text-ink opacity-60">
             <Bell size={17} />
             Am bao don moi
           </button>

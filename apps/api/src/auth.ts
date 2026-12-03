@@ -1,9 +1,14 @@
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import './config/env.js';
 
 export type Role = 'staff' | 'kitchen' | 'cashier' | 'manager';
 export type AuthUser = { id: number; username: string; displayName: string; role: Role; sessionVersion?: number };
 
-const secret = process.env.SMARTRES_AUTH_SECRET || 'smartres-dev-secret-change-me';
+const configuredSecret = process.env.SMARTRES_AUTH_SECRET?.trim();
+if (process.env.NODE_ENV === 'production' && (!configuredSecret || configuredSecret.length < 32)) {
+  throw new Error('SMARTRES_AUTH_SECRET must contain at least 32 characters in production.');
+}
+const secret = configuredSecret || 'smartres-dev-secret-change-me';
 const encode = (value: string) => Buffer.from(value).toString('base64url');
 const decode = (value: string) => Buffer.from(value, 'base64url').toString('utf8');
 

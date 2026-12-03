@@ -122,7 +122,7 @@ void main() {
     expect(find.text('5 phần · 2 dòng món'), findsOneWidget);
     await tester.tap(find.text('Tất cả bàn'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Lọc bàn A01').last);
+    await tester.tap(find.text('A01').hitTestable().last);
     await tester.pumpAndSettle();
     expect(find.text('2 phần · 1 dòng món'), findsOneWidget);
     expect(find.text('3 × Trà'), findsNothing);

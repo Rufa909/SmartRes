@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
+import 'main_staff.dart' show StaffApp;
 import 'restaurant_api.dart';
 import 'staff_page.dart';
 
-void main() => runApp(const MyApp());
+void main() => runApp(const StaffApp());
 const brand = Color(0xFF3F7199);
 
 String tien(int gia) =>

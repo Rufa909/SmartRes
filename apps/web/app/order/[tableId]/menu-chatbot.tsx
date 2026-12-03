@@ -6,6 +6,7 @@ import type { FormEvent } from "react";
 
 type MenuItem = { id: number; name: string; price: number; description: string; category: string; color: string; symbol: string; imageUrl?: string | null };
 type ChatLine = { id: number; role: "assistant" | "user"; text: string; provider?: "gemini" | "rule-based"; suggestions?: Array<{ id: number; name: string; price: number; description: string; reason: string }> };
+type ChatContext = { question: string; shownItemIds: number[] };
 
 const money = (value: number) => `${new Intl.NumberFormat("vi-VN").format(value)}đ`;
 
@@ -14,6 +15,7 @@ export function MenuChatbot({ cartItemIds, canOrder, open, onOpenChange, onAdd }
   const [busy, setBusy] = useState(false);
   const [lines, setLines] = useState<ChatLine[]>([{ id: 1, role: "assistant", text: "Chào bạn! Hôm nay bạn muốn thưởng thức món gì? Mình có thể gợi ý món chính, món ăn nhẹ hoặc đồ uống từ thực đơn của quán." }]);
   const endRef = useRef<HTMLDivElement>(null);
+  const contextRef = useRef<ChatContext | undefined>(undefined);
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -31,10 +33,11 @@ export function MenuChatbot({ cartItemIds, canOrder, open, onOpenChange, onAdd }
       const response = await fetch("/api/customer/chatbot/message", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ message, cartItemIds }),
+        body: JSON.stringify({ message, cartItemIds, context: contextRef.current }),
       });
-      const data = await response.json() as { reply?: string; suggestions?: ChatLine["suggestions"]; provider?: ChatLine["provider"] };
+      const data = await response.json() as { reply?: string; suggestions?: ChatLine["suggestions"]; provider?: ChatLine["provider"]; context?: ChatContext };
       if (!response.ok) throw new Error("Mình chưa thể gợi ý món lúc này. Bạn thử lại sau nhé.");
+      contextRef.current = data.context;
       setLines((current) => [...current, { id: Date.now() + 1, role: "assistant", text: data.reply || "Bạn nói rõ thêm một chút nhé.", suggestions: data.suggestions, provider: data.provider }]);
     } catch (error) {
       setLines((current) => [...current, { id: Date.now() + 1, role: "assistant", text: error instanceof Error ? error.message : "Mình chưa kết nối được. Bạn thử lại sau nhé." }]);

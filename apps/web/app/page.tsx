@@ -3,21 +3,21 @@ import Link from "next/link";
 
 const modules = [
   {
-    href: "/order/demo-table-01",
-    title: "Customer Web App",
-    description: "Quet QR, xem menu, tuy bien mon, dat hang va thanh toan VietQR.",
+    href: "/qr/index.html",
+    title: "Mã QR theo bàn",
+    description: "Chọn mã QR của bàn để mở thực đơn, gọi món và thanh toán.",
     icon: QrCode
   },
   {
     href: "/kds",
-    title: "Kitchen Display System",
-    description: "Nhan don moi real-time, cap nhat trang thai che bien va in phieu bep.",
+    title: "Xem mẫu giao diện bếp",
+    description: "Để nhận đơn và cập nhật trạng thái món, đăng nhập vai trò Bếp trong app SmartRes.",
     icon: ChefHat
   },
   {
     href: "/dashboard",
-    title: "Management Dashboard",
-    description: "Theo doi so do ban, giao dich, menu, nhan vien va doanh thu nhanh.",
+    title: "Xem mẫu giao diện quản lý",
+    description: "Để xem doanh thu và quản lý thực đơn, đăng nhập vai trò Quản lý trong app SmartRes.",
     icon: LayoutDashboard
   }
 ];

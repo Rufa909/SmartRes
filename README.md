@@ -14,6 +14,10 @@ menu đang bán và các món đã có trong giỏ để gợi ý; nhân viên c
 vào giỏ trước khi gửi bếp. API này yêu cầu đăng nhập role `staff` hoặc `manager` và
 tự chuyển sang chế độ rule-based khi AI service chưa chạy.
 
+Trợ lý trả lời giá theo khẩu phần, món thêm và hướng dẫn gọi món, xem đơn, thanh toán
+trực tiếp từ SmartRes. Gemini hỗ trợ hiểu câu hỏi tư vấn tự nhiên. Khi Gemini phản hồi
+chậm, ứng dụng chuyển sang trả lời từ thực đơn và các hướng dẫn có sẵn.
+
 Quản lý có thể cấu hình khẩu phần/giá riêng và món thêm/phụ thu theo từng món (ví dụ chỉ có Nhỏ/Vừa, thêm phô mai).
 Món cũ tự dùng một cỡ Tiêu chuẩn theo giá hiện tại; xem [hướng dẫn quản lý thực đơn](docs/quan-ly-thuc-don.md).
 
@@ -48,9 +52,10 @@ Smart Restaurant & Self-Service Ordering System.
 
 Du an duoc thiet lap theo de tai: khach hang quet QR tai ban de goi mon tren web, bep nhan don real-time qua KDS, thu ngan/chu quan quan ly ban, giao dich, menu va bao cao. He thong tach thanh 3 khoi chinh:
 
-- `apps/web`: Next.js, React, TypeScript, Tailwind CSS cho Customer Web App, KDS va Management Dashboard.
+- `apps/web`: Next.js, React, TypeScript và Tailwind CSS cho web khách quét QR, xem món và gọi món.
 - `apps/api`: Node.js, Express, TypeScript, REST API, Socket.io, kien truc MVC + Dependency Injection co ban.
 - `apps/ai-service`: Python FastAPI cho chatbot boc tach yeu cau goi mon va goi y upsell.
+- `smartresapp`: Flutter cho các vai trò nhân viên, bếp, thu ngân và quản lý. Đăng nhập để mở giao diện đúng vai trò.
 
 Ha tang phu tro:
 
@@ -79,6 +84,9 @@ khác vì ảnh đó chứa IP LAN của máy đã tạo.
 Nếu đã có `.env.mysql.local`, file này được ưu tiên hơn `.env` cho cả API, setup
 database và tạo QR. Kiểm tra cấu hình trong file này trước khi chạy; database dùng
 chung cho app nhân viên và khách phải là `smartres_staff`. Không gửi mật khẩu lên Git.
+
+Khi chạy API với `NODE_ENV=production`, cấu hình `SMARTRES_AUTH_SECRET` bằng
+một khóa ngẫu nhiên riêng có ít nhất 32 ký tự để ký phiên đăng nhập nhân viên.
 
 ## Sau khi pull code mới
 
@@ -114,7 +122,7 @@ Flutter là ứng dụng riêng, cần mở terminal thứ hai để chạy máy
 
 ```powershell
 cd smartresapp
-flutter run
+flutter run -t lib/main_staff.dart
 ```
 
 AI service Python không nằm trong `dev:all`; chạy riêng theo hướng dẫn ở mục bên dưới

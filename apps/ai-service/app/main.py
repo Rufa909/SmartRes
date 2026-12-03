@@ -1,4 +1,5 @@
 import asyncio
+import logging
 
 from fastapi import FastAPI, HTTPException
 
@@ -10,6 +11,7 @@ from app.services.upsell import suggest_upsell
 
 load_gemini_env()
 app = FastAPI(title="SmartRes AI Service", version="0.1.0")
+logger = logging.getLogger("uvicorn.error")
 
 
 @app.get("/health")
@@ -35,7 +37,8 @@ async def chatbot_recommend(request: ChatbotRecommendRequest) -> ChatbotRecommen
     try:
         return await asyncio.to_thread(recommend_with_gemini, request)
     except Exception as error:
-        raise HTTPException(status_code=503, detail="Gemini chatbot is unavailable") from error
+        logger.warning("Gemini request failed (%s, HTTP %s)", type(error).__name__, getattr(error, "code", "-"))
+        raise HTTPException(status_code=503, detail="Gemini chatbot is unavailable") from None
 
 
 @app.post("/upsell/suggest", response_model=UpsellResponse)

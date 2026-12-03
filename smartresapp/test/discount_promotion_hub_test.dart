@@ -91,8 +91,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Các đơn đã áp dụng'));
     await tester.pumpAndSettle();
-    expect(find.textContaining('Đã giảm: 15.000 đ'), findsOneWidget);
-    await tester.tap(find.text('HD-DISCOUNT • Bàn A01'));
+    expect(find.textContaining('Đã giảm 15.000 đ'), findsOneWidget);
+    await tester.tap(find.text('HD-DISCOUNT'));
     await tester.pumpAndSettle();
     expect(find.text('In hóa đơn'), findsOneWidget);
     expect(find.text('Xác nhận thanh toán'), findsNothing);

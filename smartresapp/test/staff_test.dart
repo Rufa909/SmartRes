@@ -73,11 +73,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Phục vụ'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Xác nhận đã phục vụ'));
+    await tester.drag(find.byType(ListView).first, const Offset(0, -280));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xác nhận đã phục vụ').hitTestable());
     await tester.pumpAndSettle();
     expect(served, true);
     expect(find.text('Xác nhận đã phục vụ'), findsNothing);
-    expect(find.textContaining('Đã phục vụ ·'), findsOneWidget);
+    expect(find.text('Đã phục vụ · 90.000 đ'), findsOneWidget);
     await tester.tap(find.text('Sơ đồ bàn').last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Tầng 2').first);

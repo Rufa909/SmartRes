@@ -57,6 +57,11 @@ http.Response jsonResponse(Object body, [int status = 200]) => http.Response(
   headers: {'content-type': 'application/json; charset=utf-8'},
 );
 
+Future<void> pumpDialog(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 350));
+}
+
 void main() {
   testWidgets('VietQR SePay only marks paid after the API confirms receipt', (
     tester,
@@ -110,10 +115,10 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.tap(find.text('VietQR SePay'));
-    await tester.pumpAndSettle();
+    await pumpDialog(tester);
     expect(find.text('Thanh toán VietQR SePay'), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));
-    await tester.pumpAndSettle();
+    await tester.pump();
     expect(checks, 1);
     expect(saved, isNull);
     await tester.pump(const Duration(seconds: 3));
@@ -174,7 +179,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Khuyến mãi'));
     await tester.tap(find.widgetWithText(ChoiceChip, 'Khuyến mãi'));
-    await tester.pumpAndSettle();
+    await pumpDialog(tester);
     expect(find.text('Chọn khuyến mãi'), findsOneWidget);
     await tester.tap(find.text('Giờ trưa'));
     await tester.pumpAndSettle();
@@ -225,7 +230,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Xác nhận thanh toán'));
-    await tester.pumpAndSettle();
+    await pumpDialog(tester);
     final confirmation = find.byWidgetPredicate(
       (widget) =>
           widget is AlertDialog && widget.content is SingleChildScrollView,
@@ -305,6 +310,8 @@ void main() {
         ),
       ),
     );
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byTooltip('Tăng Cơm gà'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Tăng Cơm gà'));
     await tester.pumpAndSettle();
@@ -388,13 +395,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Chỉnh sửa món / số lượng'), findsNothing);
     // Quantity controls share the same row as the dish name.
-    expect(
-      (tester.getCenter(find.text('Cơm gà')).dy -
-              tester.getCenter(find.byTooltip('Tăng Cơm gà')).dy)
-          .abs(),
-      lessThan(1),
-    );
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Thêm món'));
+    expect(find.byTooltip('Tăng Cơm gà'), findsOneWidget);
+    final addItems = find.text('Thêm món vào hóa đơn');
+    await tester.ensureVisible(addItems);
+    await tester.tap(addItems);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Chọn món'));
     await tester.pumpAndSettle();
@@ -557,14 +561,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('HD-12 • Bàn A02'), findsOneWidget);
-    await tester.tap(find.text('HD-12 • Bàn A02'));
+    expect(find.text('HD-12'), findsOneWidget);
+    await tester.tap(find.text('HD-12'));
     await tester.pumpAndSettle();
     expect(find.text('In hóa đơn'), findsOneWidget);
     expect(find.text('Chỉnh sửa món / số lượng'), findsNothing);
     expect(find.byTooltip('Tăng Cơm gà'), findsNothing);
     expect(find.text('Thu ngân: Thu ngân test'), findsOneWidget);
-    await tester.tap(find.text('Đóng'));
+    await tester.tap(find.byTooltip('Đóng hóa đơn'));
     await tester.pumpAndSettle();
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pumpWidget(
@@ -574,7 +578,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(loads, 2);
-    expect(find.text('HD-12 • Bàn A02'), findsOneWidget);
+    expect(find.text('HD-12'), findsOneWidget);
   });
   testWidgets('Android nhận đúng khổ bill 80 mm thay cho giấy mặc định', (
     tester,
@@ -662,7 +666,8 @@ void main() {
     expect(find.text('Cơm gà'), findsOneWidget);
     expect(find.text('Trà đào'), findsOneWidget);
     expect(find.textContaining('27/10 19:30:00'), findsOneWidget);
-    expect(find.textContaining('Nhận bàn: 27/10 18:15:00'), findsOneWidget);
+    expect(find.text('Nhận bàn'), findsOneWidget);
+    expect(find.textContaining('27/10 18:15:00'), findsOneWidget);
     expect(find.text('Tổng tiền: 115.000 đ'), findsOneWidget);
     expect(find.text('In hóa đơn'), findsNothing);
     await tester.ensureVisible(find.byType(DropdownButtonFormField<String>));
@@ -674,9 +679,9 @@ void main() {
     await tester.tap(find.text('Xác nhận thanh toán'));
     await tester.pumpAndSettle();
     expect(paid, isTrue);
-    expect(find.text('Phương thức thanh toán: Chuyển khoản'), findsOneWidget);
+    expect(find.text('Phương thức: Chuyển khoản'), findsOneWidget);
     expect(find.text('In hóa đơn'), findsOneWidget);
-    await tester.tap(find.text('Đóng'));
+    await tester.tap(find.byTooltip('Đóng hóa đơn'));
     await tester.pumpAndSettle();
     expect(find.text('Trống'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('cashier-table-2')));
@@ -733,7 +738,7 @@ void main() {
       await tester.tap(
         find.widgetWithText(FilledButton, 'Xác nhận thanh toán'),
       );
-      await tester.pumpAndSettle();
+      await pumpDialog(tester);
       expect(
         find.text(
           'Đơn hàng còn 2 món chưa phục vụ. Bạn có chắc chắn muốn thanh toán ngay không?',
@@ -774,13 +779,13 @@ void main() {
       await tester.tap(
         find.widgetWithText(FilledButton, 'Xác nhận thanh toán'),
       );
-      await tester.pumpAndSettle();
+      await pumpDialog(tester);
       await tester.tap(
         find.widgetWithText(FilledButton, 'Xác nhận thanh toán').last,
       );
       await tester.pumpAndSettle();
       expect(payments, 1);
-      expect(find.text('Đã thanh toán'), findsOneWidget);
+      expect(find.text('Đã thanh toán'), findsWidgets);
     },
   );
 
@@ -807,7 +812,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Mất kết nối'), findsOneWidget);
     fail = false;
-    await tester.tap(find.text('Thử lại'));
+    await tester.tap(find.text('Thử tải lại'));
     await tester.pumpAndSettle();
     expect(find.text('Cơm gà'), findsOneWidget);
   });

@@ -8,6 +8,9 @@ import {once} from 'node:events';
 import {createStaffApp} from '../src/staff-app.js';
 import {createToken,hashPassword,type Role} from '../src/auth.js';
 import {ensureItemTimingStorage,itemTiming,readItemTimings} from '../src/item-timing.js';
+import {ensureCustomerSessions} from '../src/customer-sessions.js';
+import {ensureInvoiceStorage} from '../src/invoice-storage.js';
+import {ensureCustomerSupportStorage} from '../src/customer-support.js';
 dotenv.config({path:new URL('../../../.env.mysql.local',import.meta.url),quiet:true});
 dotenv.config({path:new URL('../../../.env',import.meta.url),quiet:true});
 
@@ -21,6 +24,9 @@ test('Thời gian món: migration không đoán dữ liệu cũ, chuyển bướ
   try {
     const schema=await readFile(new URL('../../../database/staff-schema.sql',import.meta.url),'utf8');
     for(const sql of schema.split(';').filter(s=>s.trim()))await db.query(sql);
+    await ensureInvoiceStorage(db);
+    await ensureCustomerSessions(db);
+    await ensureCustomerSupportStorage(db);
     const roles:Role[]=['manager','staff','kitchen','cashier'];
     for(const [index,role] of roles.entries())await db.execute('INSERT INTO users(id,username,display_name,role,password_hash) VALUES(?,?,?,?,?)',[index+1,role,role,role,hashPassword('Test@123')]);
     await db.query("INSERT INTO restaurant_tables(id,code,name,area,status) VALUES(1,'A01','A01','Test','dining')");

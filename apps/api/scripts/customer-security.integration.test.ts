@@ -24,9 +24,10 @@ test('Quét QR tự cấp phiên: bàn trống, sai bàn, hết hạn, thanh to�
   try {
     const schema=await readFile(new URL('../../../database/staff-schema.sql',import.meta.url),'utf8');
     for(const sql of schema.split(';').filter(s=>s.trim())) await db.query(sql);
-    await db.execute('INSERT INTO users(id,username,display_name,role,password_hash) VALUES(1,?,?,?,?),(2,?,?,?,?)',[
+    await db.execute('INSERT INTO users(id,username,display_name,role,password_hash) VALUES(1,?,?,?,?),(2,?,?,?,?),(3,?,?,?,?)',[
       'staff-test','Staff test','staff',hashPassword('Staff@123'),
       'kitchen-test','Kitchen test','kitchen',hashPassword('Kitchen@123'),
+      'cashier-test','Cashier test','cashier',hashPassword('Cashier@123'),
     ]);
     await ensureInvoiceStorage(db);
     await ensureMenuStorage(db);
@@ -48,6 +49,7 @@ test('Quét QR tự cấp phiên: bàn trống, sai bàn, hết hạn, thanh to�
     let customer=await start(createApp(db,payments).app);
     const userToken=createToken({id:1,username:'staff-test',displayName:'Staff test',role:'staff'});
     const kitchenToken=createToken({id:2,username:'kitchen-test',displayName:'Kitchen test',role:'kitchen'});
+    const cashierToken=createToken({id:3,username:'cashier-test',displayName:'Cashier test',role:'cashier'});
     async function request(base:string,path:string,body?:unknown,token?:string,method?:string) {
       return fetch(base+path,{method:method || (body===undefined?'GET':'POST'),headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{})},...(body===undefined?{}:{body:JSON.stringify(body)})});
     }
@@ -117,8 +119,19 @@ test('Quét QR tự cấp phiên: bàn trống, sai bàn, hết hạn, thanh to�
     assert.equal(cashSnapshot.tableStatus,'waiting_payment');
     assert.equal(cashSnapshot.cashPaymentRequested,true);
     assert.equal((await order(nextToken)).status,400); // chờ thanh toán không nhận thêm món
-    await db.query("UPDATE order_items SET status='served',served_at=NOW()");
-    assert.equal((await staffPost('tables/1/pay',{paymentMethod:'cash'})).status,200);
+    const itemId = cashSnapshot.orders.find((entry:{orderCode:string})=>entry.orderCode===firstCode).items[0].id;
+    const kitchenStep = (status:string)=>request(staff,`/api/staff/items/${itemId}/kitchen`,{status},kitchenToken);
+    assert.equal((await kitchenStep('cooking')).status,200);
+    assert.equal((await kitchenStep('completed')).status,200);
+    assert.equal((await staffPost(`items/${itemId}/serve`)).status,200);
+    const servedSnapshot=await (await myOrders('A01',nextToken)).json();
+    assert.equal(servedSnapshot.orders[0].items[0].status,'served');
+    const bill=await request(staff,'/api/staff/tables/1/invoice',undefined,cashierToken);
+    assert.equal(bill.status,200);
+    const {invoice}=await bill.json();
+    const receipt=await request(staff,'/api/staff/tables/1/pay',{paymentMethod:'cash',version:invoice.version},cashierToken);
+    assert.equal(receipt.status,200);
+    assert.equal((await receipt.json()).invoice.paymentStatus,'paid');
     assert.deepEqual((await staffSnapshot()).supportRequests,[]);
     assert.equal((await request(customer,'/api/customer-sessions/check/A01',undefined,nextToken)).status,401);
     // Quét lại sau thanh toán tự mở lượt mới, nhưng không khôi phục token cũ.

@@ -25,11 +25,13 @@ class StaffApi {
 
   Future<Map<String, dynamic>> login(String username, String password) async {
     try {
-      final response = await client.post(
-        Uri.parse('$baseUrl/api/auth/login'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'username': username, 'password': password}),
-      );
+      final response = await client
+          .post(
+            Uri.parse('$baseUrl/api/auth/login'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'username': username, 'password': password}),
+          )
+          .timeout(const Duration(seconds: 10));
       final data =
           jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
       if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -106,10 +108,12 @@ class StaffApi {
     String message,
     List<int> cartItemIds, {
     int? partySize,
+    Map<String, dynamic>? context,
   }) => request('chatbot/message', {
     'message': message,
     'cartItemIds': cartItemIds,
     'partySize': ?partySize,
+    'context': ?context,
   });
   Future<void> acknowledgeServiceRequest(int id) async {
     await request('support-requests/$id/acknowledge', const {});

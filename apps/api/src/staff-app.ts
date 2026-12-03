@@ -58,7 +58,7 @@ export function createStaffApp(db: Pool, sepay = sepayConfig(env.SEPAY_WEBHOOK_S
     const user = {id:Number(rows[0].id),username:rows[0].username,displayName:rows[0].displayName,role:rows[0].role as Role,sessionVersion:Number(rows[0].sessionVersion)};
     res.json({token:createToken(user),user});
   }));
-  app.use('/api/staff/chatbot', requireRole('staff','manager'), createChatbotRouter(new MenuRepository(db),env.AI_SERVICE_URL));
+  app.use('/api/staff/chatbot', requireRole('staff','manager'), createChatbotRouter(new MenuRepository(db),env.AI_SERVICE_URL,'staff'));
   app.get(['/api/staff/management/discounts','/api/v1/manager/discounts'],requireRole('manager'),route(async (_req,res)=>{
     res.set('Cache-Control','no-store').json(await readDiscountCodes(db));
   }));

@@ -5,7 +5,31 @@ import type { AddressInfo } from "node:net";
 import test from "node:test";
 import express from "express";
 import { createChatbotRouter } from "../src/routes/chatbot.routes.js";
-import type { ChatMenuItem, ChatReply } from "../src/services/chatbot.service.js";
+import { answerOrderingQuestion, replyToMenuQuestion, type ChatContext, type ChatMenuItem, type ChatReply } from "../src/services/chatbot.service.js";
+
+test("Rule-based chatbot distinguishes spicy, mild and non-spicy requests", () => {
+  const menu: ChatMenuItem[] = [
+    { id: 1, name: "Lẩu cay", description: "Vị cay sa tế", category: "Món chính", price: 120000 },
+    { id: 2, name: "Gà nướng", description: "Muối ớt cay nhẹ", category: "Món chính", price: 90000 },
+    { id: 3, name: "Cơm nấm", description: "Nấm và rau củ, không cay", category: "Món chính", price: 50000 },
+    { id: 4, name: "haha", description: null, category: "Đồ uống", price: 15000 },
+    { id: 5, name: "Cánh gà", description: "Sốt ớt", category: "Món chính", price: 65000 },
+  ];
+  const answer = (message: string) => replyToMenuQuestion(message, menu);
+  const ids = (message: string) => answer(message).suggestions.map(({ id }) => id);
+
+  assert.deepEqual(ids("t hỏi món nào không cay mà"), [3]);
+  assert.deepEqual(ids("món nào ít cay?"), [2, 3]);
+  assert.equal(ids("mình muốn ăn cay")[0], 1);
+  assert.doesNotMatch(answer("t hỏi món nào không cay mà").reply, /thích vị cay/);
+  assert.match(answer("món nào ít cay?").reply, /yêu cầu ít cay/);
+  assert.equal(answer("món nào ít cay?").suggestions[0].reason, "Theo thực đơn: cay nhẹ");
+  assert.match(answer("Lẩu cay có không cay không?").reply, /mức cay: cay/);
+  assert.deepEqual(ids("Lẩu cay có không cay không?"), []);
+  assert.match(answer("haha có cay không?").reply, /chưa ghi rõ độ cay/);
+  assert.deepEqual(ids("haha có cay không?"), []);
+  assert.deepEqual(ids("Lẩu cay giá bao nhiêu?"), [1]);
+});
 
 test("Chatbot uses menu prices and suppresses unverified cards before the AI call", async (t) => {
   const fixture = new URL("../../ai-service/training/chatbot-cases.json", import.meta.url);
@@ -17,7 +41,7 @@ test("Chatbot uses menu prices and suppresses unverified cards before the AI cal
   app.post("/ai/chatbot/recommend", (_req, res) => {
     aiCalls++;
     if (!aiAvailable) {
-      res.sendStatus(503);
+      res.sendStatus(504);
       return;
     }
     res.json({ reply: "Mình gợi ý Trà lài.", suggested_ids: [45] });
@@ -31,14 +55,14 @@ test("Chatbot uses menu prices and suppresses unverified cards before the AI cal
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   app.use("/chatbot", createChatbotRouter({ findAvailableMenu: async () => menu }, `${base}/ai`));
 
-  const ask = async (message: string, cartItemIds: number[] = []) => {
+  const ask = async (message: string, cartItemIds: number[] = [], context?: ChatContext) => {
     const response = await fetch(`${base}/chatbot/message`, {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ message, cartItemIds }),
+      body: JSON.stringify({ message, cartItemIds, context }),
     });
     assert.equal(response.status, 200);
-    return await response.json() as ChatReply & { provider: string };
+    return await response.json() as ChatReply & { provider: string; context?: ChatContext };
   };
   const ids = (answer: ChatReply) => answer.suggestions.map(({ id }) => id);
 
@@ -72,6 +96,18 @@ test("Chatbot uses menu prices and suppresses unverified cards before the AI cal
     assert.equal(aiCalls, 0);
   });
 
+  await t.test("answers common ordering questions and quotes configured options without Gemini", async () => {
+    const fish = menu.find(({ id }) => id === 42)!;
+    fish.sizes = [{ name: "Vừa", price: 78000 }, { name: "Lớn", price: 99000 }];
+    fish.extras = [{ name: "Cơm", price: 12000 }];
+    assert.match((await ask("Cá kho có khẩu phần nào?")).reply, /Lớn: 99\.000đ/);
+    assert.match((await ask("Cá kho món thêm bao nhiêu?")).reply, /Cơm: \+12\.000đ/);
+    assert.deepEqual(ids(await ask("Cá kho giá bao nhiêu?", [42])), []);
+    assert.match((await ask("Xem đơn của tôi")).reply, /Đơn của tôi/);
+    assert.match(answerOrderingQuestion("Xem đơn của bàn ở đâu?", "staff")?.reply ?? "", /Sơ đồ bàn/);
+    assert.equal(aiCalls, 0);
+  });
+
   await t.test("delegates ambiguous combos and general advice to AI", async () => {
     const before = aiCalls;
     for (const question of [
@@ -84,13 +120,34 @@ test("Chatbot uses menu prices and suppresses unverified cards before the AI cal
     assert.equal(aiCalls - before, 3);
   });
 
+  await t.test("keeps the last preference and avoids repeating cards across follow-ups", async () => {
+    menu.push(...[51, 52, 53, 54].map((id) => ({
+      id, name: `Món ${id}`, description: "Không cay", category: "Món chính", price: 50000,
+    })));
+    const before = aiCalls;
+    const question = "t hỏi món nào không cay mà";
+    const first = await ask(question);
+    assert.deepEqual(ids(first), [51, 52, 53]);
+    assert.equal(first.provider, "rule-based");
+    const second = await ask("Còn món nào khác?", [], first.context);
+    assert.deepEqual(ids(second), [54]);
+    assert.equal(second.context?.question, question);
+    assert.deepEqual(ids(await ask("Gợi ý món khác đi", [], second.context)), []);
+    assert.deepEqual(ids(await ask("Còn món nào khác?")), []);
+    assert.deepEqual(ids(await ask(question, [51], second.context)), [52, 53, 54]);
+    assert.equal(aiCalls, before);
+  });
+
   await t.test("fallback avoids unchecked budget suggestions when AI is down", async () => {
     aiAvailable = false;
+    const before = aiCalls;
     const answer = await ask("Mình có ngân sách 40 nghìn, chọn giúp một món chay");
     assert.equal(answer.provider, "rule-based");
     assert.match(answer.reply, /chưa thể kiểm tra/);
     assert.deepEqual(ids(answer), []);
     const ordinary = await ask("Cá kho giá bao nhiêu?");
     assert.deepEqual(ids(ordinary), [42]);
+    assert.equal((await ask("Thủ đô nước Pháp là gì?")).suggestions.length, 0);
+    assert.equal(aiCalls - before, 1);
   });
 });

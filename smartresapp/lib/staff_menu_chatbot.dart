@@ -27,6 +27,7 @@ class _StaffMenuChatbotState extends State<StaffMenuChatbot> {
   final input = TextEditingController();
   final scroll = ScrollController();
   bool busy = false;
+  Map<String, dynamic>? chatContext;
   final List<Map<String, dynamic>> messages = [
     {
       'role': 'assistant',
@@ -71,9 +72,11 @@ class _StaffMenuChatbotState extends State<StaffMenuChatbot> {
         message,
         widget.cart.keys.toList(),
         partySize: guests is int && guests > 0 ? guests : null,
+        context: chatContext,
       );
       if (!mounted) return;
       setState(() {
+        chatContext = data['context'] as Map<String, dynamic>?;
         messages.add({
           'role': 'assistant',
           'text': data['reply'] as String? ?? 'Bạn nói rõ thêm một chút nhé.',

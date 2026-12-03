@@ -13,7 +13,7 @@ export default function DashboardPage() {
       <header className="border-b border-ink/10 bg-white px-6 py-4">
         <div className="mx-auto flex max-w-6xl items-center gap-3">
           <LayoutGrid className="text-leaf" />
-          <h1 className="text-2xl font-semibold">Management Dashboard</h1>
+          <h1 className="text-2xl font-semibold">Giao diện mẫu quản lý</h1>
         </div>
       </header>
 

@@ -138,7 +138,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(selectedTable, 2);
       expect(find.text('Kiểm tra mở đúng bàn'), findsOneWidget);
-      await tester.tap(find.text('Đóng'));
+      await tester.tap(find.byTooltip('Đóng hóa đơn'));
       await tester.pumpAndSettle();
       await tester.pump(const Duration(seconds: 5));
       await tester.pumpAndSettle();
@@ -194,7 +194,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(invoiceRequests, 0);
-      expect(find.text('Sơ đồ bàn'), findsOneWidget);
+      expect(find.text('Bàn thanh toán'), findsOneWidget);
       for (final status in ['available', 'dining', 'waiting_payment']) {
         final label = tester.widget<Text>(find.text(tableStatus(status)));
         expect(label.style!.color, tableStatusColor(status));

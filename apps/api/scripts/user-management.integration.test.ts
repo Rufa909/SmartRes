@@ -8,6 +8,9 @@ import {once} from 'node:events';
 import {createStaffApp} from '../src/staff-app.js';
 import {hashPassword,verifyPassword} from '../src/auth.js';
 import {ensureUserManagementStorage} from '../src/user-management.js';
+import {ensureCustomerSessions} from '../src/customer-sessions.js';
+import {ensureInvoiceStorage} from '../src/invoice-storage.js';
+import {ensureCustomerSupportStorage} from '../src/customer-support.js';
 dotenv.config({path:new URL('../../../.env.mysql.local',import.meta.url),quiet:true});
 dotenv.config({path:new URL('../../../.env',import.meta.url),quiet:true});
 
@@ -21,6 +24,9 @@ test('Nhân sự: phân quyền, tạo/sửa/xóa, cấp mật khẩu và thu h�
   try {
     const schema=await readFile(new URL('../../../database/staff-schema.sql',import.meta.url),'utf8');
     for(const sql of schema.split(';').filter(s=>s.trim()))await db.query(sql);
+    await ensureInvoiceStorage(db);
+    await ensureCustomerSessions(db);
+    await ensureCustomerSupportStorage(db);
     await db.execute('INSERT INTO users(username,display_name,role,password_hash) VALUES(?,?,?,?)',['manager','Quản lý','manager',hashPassword('Manager@123')]);
     await db.query('ALTER TABLE users DROP COLUMN session_version');
     await ensureUserManagementStorage(db);await ensureUserManagementStorage(db);

@@ -62,7 +62,12 @@ export async function saveMenuItem(db:Pool,actor:AuthUser,input:z.infer<typeof m
     const [category]=await c.query<RowDataPacket[]>('SELECT id FROM categories WHERE id=? FOR SHARE',[input.categoryId]);
     if(!category.length)throw new MenuError(400,'Danh mục không tồn tại.');
     const currentSizeRows=id===undefined?[]:(await c.query<RowDataPacket[]>(`SELECT option_name AS name,extra_price AS extraPrice FROM menu_item_options WHERE menu_item_id=? AND group_name='Khẩu phần' ORDER BY id`,[id]))[0];
-    const sizes=input.sizes??(currentSizeRows.length?currentSizeRows.map(row=>({name:String(row.name),price:Number(before?.price??input.price)+Number(row.extraPrice)})):[{name:'Tiêu chuẩn',price:input.price}]);
+    const isDefaultSize = currentSizeRows.length === 1
+      && currentSizeRows[0].name === 'Tiêu chuẩn'
+      && Number(currentSizeRows[0].extraPrice) === 0;
+    const sizes = input.sizes ?? (currentSizeRows.length && !isDefaultSize
+      ? currentSizeRows.map(row => ({name:String(row.name),price:Number(before?.price??input.price)+Number(row.extraPrice)}))
+      : [{name:'Tiêu chuẩn',price:input.price}]);
     if(new Set(sizes.map(size=>size.name.toLocaleLowerCase('vi'))).size!==sizes.length)throw new MenuError(400,'Tên khẩu phần không được trùng.');
     const currentExtras=id===undefined?[]:(await c.query<RowDataPacket[]>(`SELECT option_name AS name,extra_price AS price FROM menu_item_options WHERE menu_item_id=? AND group_name='Món thêm' ORDER BY id`,[id]))[0];
     const extras=input.extras??currentExtras.map(row=>({name:String(row.name),price:Number(row.price)}));

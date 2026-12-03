@@ -121,8 +121,14 @@ void main() {
       chatRequest = jsonDecode(request.body) as Map<String, dynamic>;
       return http.Response(
         jsonEncode({
-          'reply': 'Cơm chiên hải sản phù hợp cho bàn này.',
+          'reply': chatRequest!['context'] == null
+              ? 'Cơm chiên hải sản phù hợp cho bàn này.'
+              : 'Mình chưa tìm được món khác phù hợp.',
           'provider': 'rule-based',
+          'context': {
+            'question': 'Món nào dễ ăn?',
+            'shownItemIds': [1],
+          },
           'suggestions': [
             {
               'id': 1,
@@ -167,6 +173,18 @@ void main() {
     await tester.tap(find.text('Thêm vào giỏ'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Đã thêm Cơm chiên hải sản'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Ví dụ: Khách muốn món ít cay'),
+      'Còn món nào khác?',
+    );
+    await tester.tap(find.byTooltip('Gửi câu hỏi'));
+    await tester.pumpAndSettle();
+    expect(chatRequest?['message'], 'Còn món nào khác?');
+    expect(chatRequest?['context'], {
+      'question': 'Món nào dễ ăn?',
+      'shownItemIds': [1],
+    });
+    expect(find.text('Mình chưa tìm được món khác phù hợp.'), findsOneWidget);
     await tester.tap(find.byTooltip('Đóng trợ lý'));
     await tester.pumpAndSettle();
     expect(find.text('Đã chọn (1)'), findsOneWidget);

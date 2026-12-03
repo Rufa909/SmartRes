@@ -11,6 +11,7 @@ import {createToken,hashPassword,type Role} from '../src/auth.js';
 import {ensureMenuStorage} from '../src/menu-storage.js';
 import {ensureCustomerSessions,joinDiningSession} from '../src/customer-sessions.js';
 import {ensureInvoiceStorage} from '../src/invoice-storage.js';
+import {ensureCustomerSupportStorage} from '../src/customer-support.js';
 
 test('Quản lý thực đơn: phân quyền, migration, danh mục, món/ảnh, hết món, giá và lịch sử',async()=>{
   const config={host:process.env.MYSQL_HOST,port:Number(process.env.MYSQL_PORT||3306),user:process.env.MYSQL_USER,password:process.env.MYSQL_PASSWORD};
@@ -26,6 +27,7 @@ test('Quản lý thực đơn: phân quyền, migration, danh mục, món/ảnh,
     await db.query('ALTER TABLE categories DROP COLUMN version');
     await ensureMenuStorage(db);await ensureMenuStorage(db);
     await ensureCustomerSessions(db);await ensureInvoiceStorage(db);
+    await ensureCustomerSupportStorage(db);
     await db.execute('INSERT INTO users(username,display_name,role,password_hash) VALUES(?,?,?,?)',['manager_test','Quản lý test','manager',hashPassword('ManagerTest@123')]);
     await db.query("INSERT INTO restaurant_tables(id,code,name,area) VALUES(1,'TEST','TEST','Test')");
     async function start(app:ReturnType<typeof createStaffApp>){const server=app.listen(0,'127.0.0.1');servers.push(server);await once(server,'listening');return `http://127.0.0.1:${(server.address() as {port:number}).port}`;}
@@ -69,7 +71,7 @@ test('Quản lý thực đơn: phân quyền, migration, danh mục, món/ảnh,
     const staffOrder=await req('/api/staff/orders',{tableId:1,requestId:randomUUID(),items:[{menuItemId:item.id,quantity:2}]},token);
     assert.equal(staffOrder.status,201);
     const customerToken=(await joinDiningSession(db,'TEST')).token;
-    const customerOrder=()=>fetch(customer+'/api/orders',{method:'POST',headers:{...headers,Authorization:`Bearer ${customerToken}`},body:JSON.stringify({tableCode:'TEST',items:[{menuItemId:item.id,quantity:1}]})});
+    const customerOrder=()=>fetch(customer+'/api/orders',{method:'POST',headers:{...headers,Authorization:`Bearer ${customerToken}`},body:JSON.stringify({tableCode:'TEST',requestId:randomUUID(),items:[{menuItemId:item.id,quantity:1,options:[{size:'Tiêu chuẩn'}]}]})});
     const original=item;
     item=(await (await req(base+`/menu/${item.id}`,{...input,name:'Cơm đặc sản',price:55000,version:item.version},token)).json()).item;
     assert.equal(item.version,2);
