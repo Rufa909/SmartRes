@@ -18,4 +18,5 @@ tools/SmartResLauncher.ps1
 # QR chứa IP riêng của từng máy; tự tạo bằng npm run dev:customer.
 /apps/web/public/qr/
 /output/chatbot-tuning/
+/.qdrant/
 

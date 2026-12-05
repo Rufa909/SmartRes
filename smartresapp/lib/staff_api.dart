@@ -78,6 +78,7 @@ class StaffApi {
   Future<Map<String, dynamic>> request(
     String path, [
     Map<String, dynamic>? body,
+    Duration timeout = const Duration(seconds: 10),
   ]) async {
     try {
       final url = Uri.parse('$baseUrl/api/staff/$path');
@@ -87,7 +88,7 @@ class StaffApi {
           await (body == null
                   ? client.get(url, headers: headers)
                   : client.post(url, headers: headers, body: jsonEncode(body)))
-              .timeout(const Duration(seconds: 10));
+              .timeout(timeout);
       final data =
           jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
       if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -114,7 +115,7 @@ class StaffApi {
     'cartItemIds': cartItemIds,
     'partySize': ?partySize,
     'context': ?context,
-  });
+  }, const Duration(seconds: 50));
   Future<void> acknowledgeServiceRequest(int id) async {
     await request('support-requests/$id/acknowledge', const {});
   }

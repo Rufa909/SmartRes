@@ -4,6 +4,9 @@ import { readFile } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
 import test from "node:test";
 import express from "express";
+import type { Pool } from "mysql2/promise";
+import { createStaffApp } from "../src/staff-app.js";
+import { createToken } from "../src/auth.js";
 import { createChatbotRouter } from "../src/routes/chatbot.routes.js";
 import { answerOrderingQuestion, replyToMenuQuestion, type ChatContext, type ChatMenuItem, type ChatReply } from "../src/services/chatbot.service.js";
 
@@ -31,6 +34,40 @@ test("Rule-based chatbot distinguishes spicy, mild and non-spicy requests", () =
   assert.deepEqual(ids("Lẩu cay giá bao nhiêu?"), [1]);
 });
 
+test("Staff chatbot requires staff authorization and provides staff-specific help", async (t) => {
+  const accounts = new Map([
+    [7, { id: 7, username: "staff-test", displayName: "Staff test", role: "staff", sessionVersion: 0 }],
+    [8, { id: 8, username: "kitchen-test", displayName: "Kitchen test", role: "kitchen", sessionVersion: 0 }],
+  ]);
+  const database = {
+    query: async (_sql: string, values: unknown[]) => {
+      const account = accounts.get(Number(values[0]));
+      return [[...(account ? [account] : [])], []];
+    },
+  } as unknown as Pool;
+  const app = createStaffApp(database);
+  const server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  t.after(() => new Promise<void>((resolve, reject) => {
+    server.close((error) => error ? reject(error) : resolve());
+  }));
+  const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/staff/chatbot/message`;
+  const staffToken = createToken({ id: 7, username: "staff-test", displayName: "Staff test", role: "staff", sessionVersion: 0 });
+  const kitchenToken = createToken({ id: 8, username: "kitchen-test", displayName: "Kitchen test", role: "kitchen", sessionVersion: 0 });
+  const ask = (authorization?: string) => fetch(base, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(authorization ? { authorization: `Bearer ${authorization}` } : {}) },
+    body: JSON.stringify({ message: "Xem đơn của bàn ở đâu?" }),
+  });
+
+  assert.equal((await ask()).status, 401);
+  assert.equal((await ask(kitchenToken)).status, 403);
+  const response = await ask(staffToken);
+  assert.equal(response.status, 200);
+  const result = await response.json() as ChatReply;
+  assert.match(result.reply, /Sơ đồ bàn/);
+});
+
 test("Chatbot uses menu prices and suppresses unverified cards before the AI call", async (t) => {
   const fixture = new URL("../../ai-service/training/chatbot-cases.json", import.meta.url);
   const { test: { menu } } = JSON.parse(await readFile(fixture, "utf8")) as { test: { menu: ChatMenuItem[] } };
@@ -38,8 +75,10 @@ test("Chatbot uses menu prices and suppresses unverified cards before the AI cal
   app.use(express.json());
   let aiCalls = 0;
   let aiAvailable = true;
-  app.post("/ai/chatbot/recommend", (_req, res) => {
+  let lastAiAudience = "";
+  app.post("/ai/chatbot/recommend", (req, res) => {
     aiCalls++;
+    lastAiAudience = req.body.audience;
     if (!aiAvailable) {
       res.sendStatus(504);
       return;
@@ -54,6 +93,7 @@ test("Chatbot uses menu prices and suppresses unverified cards before the AI cal
   }));
   const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   app.use("/chatbot", createChatbotRouter({ findAvailableMenu: async () => menu }, `${base}/ai`));
+  app.use("/staff-chatbot", createChatbotRouter({ findAvailableMenu: async () => menu }, `${base}/ai`, "staff"));
 
   const ask = async (message: string, cartItemIds: number[] = [], context?: ChatContext) => {
     const response = await fetch(`${base}/chatbot/message`, {
@@ -63,6 +103,15 @@ test("Chatbot uses menu prices and suppresses unverified cards before the AI cal
     });
     assert.equal(response.status, 200);
     return await response.json() as ChatReply & { provider: string; context?: ChatContext };
+  };
+  const askStaff = async (message: string) => {
+    const response = await fetch(`${base}/staff-chatbot/message`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ message }),
+    });
+    assert.equal(response.status, 200);
+    return await response.json() as ChatReply & { provider: string };
   };
   const ids = (answer: ChatReply) => answer.suggestions.map(({ id }) => id);
 
@@ -106,6 +155,16 @@ test("Chatbot uses menu prices and suppresses unverified cards before the AI cal
     assert.match((await ask("Xem đơn của tôi")).reply, /Đơn của tôi/);
     assert.match(answerOrderingQuestion("Xem đơn của bàn ở đâu?", "staff")?.reply ?? "", /Sơ đồ bàn/);
     assert.equal(aiCalls, 0);
+  });
+
+  await t.test("staff assistant gives staff workflow guidance and menu recommendations", async () => {
+    const workflow = await askStaff("Xem đơn của bàn ở đâu?");
+    assert.equal(workflow.provider, "rule-based");
+    assert.match(workflow.reply, /Sơ đồ bàn/);
+    const recommendation = await askStaff("Khách muốn đồ uống lạnh nên gợi ý gì?");
+    assert.equal(recommendation.provider, "gemini");
+    assert.deepEqual(ids(recommendation), [45]);
+    assert.equal(lastAiAudience, "staff");
   });
 
   await t.test("delegates ambiguous combos and general advice to AI", async () => {

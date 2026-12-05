@@ -15,8 +15,10 @@ vào giỏ trước khi gửi bếp. API này yêu cầu đăng nhập role `sta
 tự chuyển sang chế độ rule-based khi AI service chưa chạy.
 
 Trợ lý trả lời giá theo khẩu phần, món thêm và hướng dẫn gọi món, xem đơn, thanh toán
-trực tiếp từ SmartRes. Gemini hỗ trợ hiểu câu hỏi tư vấn tự nhiên. Khi Gemini phản hồi
-chậm, ứng dụng chuyển sang trả lời từ thực đơn và các hướng dẫn có sẵn.
+trực tiếp từ SmartRes. Retrieval dùng embedding đa ngôn ngữ và Qdrant để tìm món phù hợp;
+Gemini dùng các món đó làm ngữ cảnh để trả lời. Khi AI phản hồi chậm, ứng dụng chuyển
+sang trả lời từ thực đơn và các hướng dẫn có sẵn. Xem [hướng dẫn chatbot](docs/chatbot-tu-van-mon.md)
+để cài AI service và tải model embedding lần đầu.
 
 Quản lý có thể cấu hình khẩu phần/giá riêng và món thêm/phụ thu theo từng món (ví dụ chỉ có Nhỏ/Vừa, thêm phô mai).
 Món cũ tự dùng một cỡ Tiêu chuẩn theo giá hiện tại; xem [hướng dẫn quản lý thực đơn](docs/quan-ly-thuc-don.md).

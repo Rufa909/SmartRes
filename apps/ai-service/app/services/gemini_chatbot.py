@@ -6,11 +6,23 @@ from google import genai
 from google.genai import types
 from pydantic import BaseModel, Field
 
-from app.schemas import ChatbotRecommendRequest, ChatbotRecommendResponse
+from app.schemas import ChatbotMenuItem, ChatbotRecommendRequest, ChatbotRecommendResponse
+from app.services.rag import retrieve_menu
 
 
 DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 GEMINI_TIMEOUT_MS = 10_000
+GEMINI_RETRY_OPTIONS = types.HttpRetryOptions(
+    attempts=3,
+    initial_delay=1,
+    max_delay=2,
+    jitter=0.25,
+    http_status_codes=[408, 429, 500, 502, 503, 504],
+)
+UNSAFE_ACTION_CLAIM = re.compile(
+    r"\b(?:đã|vừa)\s+(?:ghi nhận|thêm|đặt|gửi|báo bếp|chuyển bếp|xác nhận)\b",
+    flags=re.IGNORECASE,
+)
 
 
 class GeminiChatResponse(BaseModel):
@@ -18,9 +30,13 @@ class GeminiChatResponse(BaseModel):
     suggested_ids: list[int] = Field(description="Tối đa 3 ID món phù hợp để hiện nút Thêm vào giỏ. Nếu không có món đáp ứng điều kiện bắt buộc, trả []")
 
 
-def build_recommendation_prompt(request: ChatbotRecommendRequest) -> str:
-    menu = [item.model_dump() for item in request.menu]
-    return f"""Bạn là trợ lý chọn món cho nhà hàng SmartRes. Hãy trả lời ngắn gọn bằng tiếng Việt, xưng mình/bạn.
+def build_recommendation_prompt(
+    request: ChatbotRecommendRequest,
+    evidence: list[ChatbotMenuItem] | None = None,
+) -> str:
+    # Training-data export can pass the full menu; live inference passes Qdrant evidence.
+    menu = [item.model_dump() for item in (evidence if evidence is not None else request.menu)]
+    return f"""Bạn là trợ lý chọn món cho nhà hàng SmartRes. Hãy trả lời ngắn gọn bằng tiếng Việt, xưng mình/bạn. Khi hỗ trợ nhân viên, nói trực tiếp với nhân viên và đưa ra gợi ý để họ tư vấn khách; không gọi nhân viên là khách.
 
 Chỉ sử dụng thực đơn JSON bên dưới. Không tự nghĩ thêm món, giá, thành phần, độ cay, chất gây dị ứng, tình trạng còn hàng hoặc thông tin nhà hàng. Bạn chỉ tư vấn. Khi khách nhờ đặt hoặc đổi món, đừng nói đã ghi nhận, đã đổi, đã thêm vào giỏ hay đã báo bếp. Hướng dẫn khách tự chỉnh giỏ và xác nhận gửi đơn nếu cần.
 
@@ -35,7 +51,8 @@ Trả JSON với reply và suggested_ids. suggested_ids điều khiển thẻ m�
 
 Trước khi trả lời, đối chiếu suggested_ids với kết luận trong reply. Nếu reply nói phương án vượt ngân sách, chưa thể xác nhận tổng trong ngân sách hoặc chưa thể xác nhận món phù hợp với người dị ứng, không hiện thẻ cho phương án đó.
 
-Câu hỏi khách: {request.message}
+Câu hỏi: {request.message}
+Người đang được hỗ trợ: {"nhân viên đang tư vấn cho khách" if request.audience == "staff" else "khách hàng"}
 Số người (nếu có): {request.party_size or 'chưa cung cấp'}
 ID món đã có trong giỏ: {request.cart_item_ids}
 Thực đơn hiện đang bán (JSON): {json.dumps(menu, ensure_ascii=False)}"""
@@ -46,6 +63,7 @@ def active_gemini_model() -> str:
 
 
 def recommend_with_gemini(request: ChatbotRecommendRequest) -> ChatbotRecommendResponse:
+    evidence = retrieve_menu(request)
     endpoint = os.getenv("GEMINI_TUNED_ENDPOINT", "").strip()
     config = types.GenerateContentConfig(max_output_tokens=350)
     if endpoint:
@@ -55,7 +73,7 @@ def recommend_with_gemini(request: ChatbotRecommendRequest) -> ChatbotRecommendR
         project, location = match.groups()
         # Tune on JSON examples and parse text at inference, without controlled generation.
         client = genai.Client(enterprise=True, project=project, location=location,
-                              http_options=types.HttpOptions(api_version="v1", timeout=GEMINI_TIMEOUT_MS, retry_options=types.HttpRetryOptions(attempts=1)))
+                              http_options=types.HttpOptions(api_version="v1", timeout=GEMINI_TIMEOUT_MS, retry_options=GEMINI_RETRY_OPTIONS))
     else:
         api_key = os.getenv("GEMINI_API_KEY", "").strip()
         if not api_key:
@@ -63,12 +81,12 @@ def recommend_with_gemini(request: ChatbotRecommendRequest) -> ChatbotRecommendR
         config.response_mime_type = "application/json"
         config.response_schema = GeminiChatResponse
         client = genai.Client(enterprise=False, api_key=api_key, http_options=types.HttpOptions(
-            timeout=GEMINI_TIMEOUT_MS, retry_options=types.HttpRetryOptions(attempts=1),
+            timeout=GEMINI_TIMEOUT_MS, retry_options=GEMINI_RETRY_OPTIONS,
         ))
 
     with client:
         result = client.models.generate_content(
-            model=active_gemini_model(), contents=build_recommendation_prompt(request), config=config,
+            model=active_gemini_model(), contents=build_recommendation_prompt(request, evidence), config=config,
         )
     if not result.text:
         raise RuntimeError("Gemini returned an empty response")
@@ -76,7 +94,10 @@ def recommend_with_gemini(request: ChatbotRecommendRequest) -> ChatbotRecommendR
     reply_text = result.text.strip()
     fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", reply_text, flags=re.DOTALL | re.IGNORECASE)
     parsed = GeminiChatResponse.model_validate_json(fenced.group(1) if fenced else reply_text)
-    menu_ids = {item.id for item in request.menu}
+    menu_ids = {item.id for item in evidence}
     cart_ids = set(request.cart_item_ids)
     valid_ids = list(dict.fromkeys(item_id for item_id in parsed.suggested_ids if item_id in menu_ids and item_id not in cart_ids))[:3]
-    return ChatbotRecommendResponse(reply=parsed.reply.strip()[:600], suggested_ids=valid_ids)
+    reply = parsed.reply.strip()[:600]
+    if UNSAFE_ACTION_CLAIM.search(reply):
+        reply = "Mình chỉ tư vấn món, chưa đặt món hoặc báo bếp. Bạn hãy tự thêm món vào giỏ và xác nhận gửi đơn nhé."
+    return ChatbotRecommendResponse(reply=reply, suggested_ids=valid_ids)

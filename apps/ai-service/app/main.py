@@ -37,8 +37,8 @@ async def chatbot_recommend(request: ChatbotRecommendRequest) -> ChatbotRecommen
     try:
         return await asyncio.to_thread(recommend_with_gemini, request)
     except Exception as error:
-        logger.warning("Gemini request failed (%s, HTTP %s)", type(error).__name__, getattr(error, "code", "-"))
-        raise HTTPException(status_code=503, detail="Gemini chatbot is unavailable") from None
+        logger.warning("RAG/Gemini request failed (%s, HTTP %s)", type(error).__name__, getattr(error, "code", "-"))
+        raise HTTPException(status_code=503, detail="Chatbot retrieval or generation is unavailable") from None
 
 
 @app.post("/upsell/suggest", response_model=UpsellResponse)

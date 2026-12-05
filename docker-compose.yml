@@ -47,6 +47,19 @@ services:
       - .env
     ports:
       - "${AI_SERVICE_PORT:-8000}:8000"
+    environment:
+      QDRANT_URL: http://qdrant:6333
+      QDRANT_COLLECTION: ${QDRANT_COLLECTION:-smartres_menu}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2}
+    depends_on:
+      - qdrant
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    ports:
+      - "${QDRANT_PORT:-6333}:6333"
+    volumes:
+      - qdrant-data:/qdrant/storage
 
   web:
     build:
@@ -62,4 +75,5 @@ services:
 
 volumes:
   mysql-data:
+  qdrant-data:
 

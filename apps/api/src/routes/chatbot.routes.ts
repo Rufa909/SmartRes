@@ -64,9 +64,10 @@ export function createChatbotRouter(
         const aiResponse = await fetch(`${aiServiceUrl.replace(/\/$/, "")}/chatbot/recommend`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          signal: AbortSignal.timeout(6000),
+          signal: AbortSignal.timeout(45000),
           body: JSON.stringify({
             message: question,
+            audience,
             cart_item_ids: input.cartItemIds,
             party_size: input.partySize,
             menu: aiMenu.map(({ id, name, description, category, price }) => ({

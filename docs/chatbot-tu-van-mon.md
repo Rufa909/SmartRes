@@ -9,12 +9,15 @@ Chatbot đưa thẻ món đang bán kèm giá và nút **Thêm vào giỏ**. Nú
 ## API và dữ liệu
 
 - `POST /api/chatbot/message`
+- `POST /api/staff/chatbot/message` dành cho nhân viên và quản lý đã đăng nhập; ứng dụng Flutter mở **Trợ lý chọn món** trong màn gọi món của bàn.
 - Body: `{ "message": "Gợi ý đồ uống", "cartItemIds": [1] }`
 - API lấy thực đơn đang bật bán từ MySQL mỗi lần hỏi, không tin giá/tên do trình duyệt gửi lên.
 - Tối đa 400 ký tự mỗi câu hỏi; phản hồi chỉ chứa món còn bán và bỏ qua món đã có trong giỏ.
 - Nếu Gemini hoạt động, AI Service dùng Gemini để hiểu câu hỏi tiếng Việt tự nhiên và trả ID món gợi ý. Customer API kiểm tra ID đó với thực đơn hiện hành rồi tự lấy lại giá/tên; model không được tạo giá hay gửi đơn.
 - API trả lời trực tiếp một số câu hỏi giá combo có tên món và số suất rõ ràng. Nếu tổng vượt giới hạn hoặc câu hỏi ngân sách có món thêm chưa xác minh được giá, API không trả thẻ món. Với câu hỏi dị ứng, API hướng khách hỏi nhân viên về thành phần và nguy cơ nhiễm chéo vì thực đơn chưa có dữ liệu dị ứng đã xác minh.
 - Khi thiếu API key, AI Service tắt hoặc gọi Gemini lỗi, API dùng luật cục bộ. Luồng dự phòng không gợi ý món theo ngân sách khi chưa kiểm tra được điều kiện. Phản hồi API có `provider` là `gemini` hoặc `rule-based`.
+- Với các câu cần Gemini, AI Service tạo embedding đa ngôn ngữ bằng `paraphrase-multilingual-MiniLM-L12-v2`, lưu/cập nhật vector món trong Qdrant rồi lấy tối đa 8 món gần nghĩa làm context (RAG). Menu hiện hành vẫn được lấy từ MySQL qua Customer API; nội dung món thay đổi thì embedding được cập nhật theo.
+- Gemini vẫn là model sinh câu trả lời. Không cần tải Qwen hoặc cài `llama.cpp`. Prompt nhận diện đang hỗ trợ khách hay nhân viên; trợ lý nhân viên có hướng dẫn riêng cho thao tác gọi món và theo dõi bàn. Các câu giá, độ cay và một số điều kiện an toàn vẫn được xử lý bằng luật phía API trước khi gọi Gemini.
 - Không gửi tên khách, mã bàn, token phiên hoặc nội dung đơn đến Gemini dưới dạng trường riêng. Prompt chứa nguyên văn câu hỏi, số người nếu có, ID món trong giỏ và thông tin món đang bán (ID, tên, mô tả, danh mục, giá cơ bản). Giá cơ bản chưa gồm chênh lệch khẩu phần hoặc món thêm.
 
 ## Bật Gemini free tier để demo
@@ -30,8 +33,16 @@ Chatbot đưa thẻ món đang bán kèm giá và nút **Thêm vào giỏ**. Nú
    pip install -e .
    ```
 
-4. Mở terminal này tại thư mục gốc repository và chạy `python -m uvicorn app.main:app --app-dir apps/ai-service --reload --port 8000`.
-5. Terminal khác chạy `npm run dev:customer`, sau đó mở QR và hỏi chatbot.
+4. Tại thư mục gốc, tải trước embedding model (lần đầu cần Internet; model được cache trên máy):
+
+   ```powershell
+   python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2')"
+   ```
+
+5. Mở terminal tại thư mục gốc repository và chạy `python -m uvicorn app.main:app --app-dir apps/ai-service --reload --port 8000`.
+6. Terminal khác chạy `npm run dev:customer`, sau đó mở QR và hỏi chatbot.
+
+Mặc định Qdrant chạy local embedded trong AI service, lưu dữ liệu tại `.qdrant/` và không cần Docker. Collection là `smartres_menu`. Nếu muốn chạy Qdrant thành server riêng, dùng `docker compose up -d qdrant` và đặt `QDRANT_URL=http://127.0.0.1:6333` cho AI service local; Docker Compose đã cấu hình AI container kết nối tới `http://qdrant:6333` và lưu dữ liệu trong volume `qdrant-data`.
 
 Nếu không có key hoặc AI Service chưa chạy, chatbot vẫn dùng rule-based nhưng câu trả lời sẽ ít linh hoạt hơn. Google có thể dùng dữ liệu Gemini API ở free tier để cải thiện sản phẩm; trước khi dùng dữ liệu khách thật, kiểm tra điều khoản hiện hành và tránh gửi thông tin cá nhân.
 
@@ -63,9 +74,11 @@ Script gọi Gemini trực tiếp với 14 câu và menu giả lập trong tập
 
 Lượt đo đầu với `gemini-3.5-flash-lite` trả về 8/8, khớp tập ID 6/8, có số tiền mong đợi 3/3 và thời gian gọi model trung vị 1,38 giây. Hai câu lệch ID đều cần trả về danh sách rỗng. Một câu vẫn gợi ý món vượt ngân sách, câu kia vẫn đưa thẻ món dù chưa đủ thông tin để xác nhận phù hợp với người dị ứng sữa.
 
-Sau khi siết prompt, cùng model trả về 14/14, khớp tập ID 12/14 (7/8 câu cũ và 5/6 câu thêm), có số tiền mong đợi 5/5 và thời gian trung vị 1,55 giây trên tập mở rộng. Hai lỗi ban đầu đều hết trong lượt này. Model vẫn bỏ thẻ ở một câu hỏi giá combo và đưa thẻ Cá kho ở một câu hỏi ngân sách có món thêm chưa biết giá. Đây là kết quả hồi quy của một lượt gọi Gemini, không đo chế độ rule-based.
+Kết quả đo trước khi chuyển sang RAG có một lượt đạt 14/14 phản hồi; đây là số liệu cũ của cấu hình Gemini không có Qdrant, không đại diện cho phiên bản hiện tại.
 
-Qua route chatbot với menu giả lập, khi thêm quy tắc phía API, lượt kiểm tra khớp ID **14/14**. Trong đó 6 câu được trả lời ngay ở API và 8 câu đi qua Gemini. Lệnh `npm --workspace apps/api run test:chatbot` chạy các ca HTTP hồi quy với AI giả lập, bao gồm cả khi AI gặp lỗi. Không cần MySQL hoặc Gemini API key cho lệnh này.
+Lượt đo RAG + Gemini gần nhất nhận phản hồi cho 13/14 câu; một câu hết thời gian sau ba lần thử lại do Gemini trả HTTP 504. Trong 13 câu có phản hồi, ID khớp 12/13 và các số tiền cần kiểm tra khớp 5/5. Sai lệch ID ở câu ngân sách có món thêm chưa biết giá được chặn ở Customer API và Staff API trước khi gọi AI.
+
+`npm --workspace apps/api run test:chatbot` chạy hồi quy HTTP với AI giả lập, gồm khách, nhân viên, quyền truy cập, giá, dị ứng, follow-up và fallback. Không cần MySQL hoặc Gemini API key cho lệnh này.
 
 ### Chạy job trên Google Cloud
 

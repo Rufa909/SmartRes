@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 
@@ -38,6 +40,7 @@ class ChatbotMenuItem(BaseModel):
 
 class ChatbotRecommendRequest(BaseModel):
     message: str = Field(min_length=1, max_length=400)
+    audience: Literal["customer", "staff"] = "customer"
     menu: list[ChatbotMenuItem] = Field(max_length=100)
     cart_item_ids: list[int] = Field(default_factory=list, max_length=50)
     party_size: int | None = Field(default=None, ge=1, le=99)
