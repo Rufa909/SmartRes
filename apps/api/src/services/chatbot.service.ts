@@ -78,6 +78,10 @@ export function answerOrderingQuestion(message: string, audience: "customer" | "
     reply = audience === "staff"
       ? "Mở Sơ đồ bàn và chọn bàn cần kiểm tra. Chi tiết bàn hiển thị từng món từ Chờ bếp đến Đã phục vụ."
       : "Mở Đơn của tôi để xem món đã gửi và tiến độ từng món trong lượt bàn hiện tại. Món còn trong giỏ sẽ hiện sau khi bạn xác nhận gửi đơn.";
+  } else if (/\b(?:thoi gian ra mon|bao lau (?:co|ra|xong) mon|mat bao lau (?:de )?(?:ra|lam) mon|thoi gian cho mon|mon lam bao lau)\b/.test(words)) {
+    reply = audience === "staff"
+      ? "Thời gian tùy món và lượng đơn đang chờ. Mở Sơ đồ bàn để xem trạng thái từng món; món nào chờ lâu có thể báo bếp kiểm tra."
+      : "Thời gian ra món tùy món và lượng đơn đang chờ nên mình chưa thể hẹn chính xác. Bạn mở Đơn của tôi để theo dõi trạng thái từng món nhé.";
   } else if (/\b(?:thanh toan|tinh tien|tinh bill|tra tien)\b/.test(words)) {
     reply = audience === "staff"
       ? "Mở chi tiết bàn, kiểm tra đơn rồi chọn Yêu cầu thanh toán. Thu ngân sẽ xử lý hóa đơn của bàn."

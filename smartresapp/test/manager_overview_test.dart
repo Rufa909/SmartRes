@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:smartresapp/manager_page.dart';
+import 'package:smartresapp/manager_chatbot.dart';
 import 'package:smartresapp/staff_api.dart';
 
 import 'fixtures/management_overview.dart';
@@ -23,6 +24,20 @@ Widget page(http.Client client) => MaterialApp(
 );
 
 void main() {
+  testWidgets('Trợ lý quản lý gửi câu hỏi doanh thu và hiển thị kết quả', (tester) async {
+    final client=MockClient((req) async {
+      expect(req.url.path,'/api/staff/manager-chatbot/message');
+      expect(jsonDecode(req.body),{'message':'Doanh thu hôm nay'});
+      return response({'reply':'Doanh thu hôm nay: 1.000.000đ qua 4 hóa đơn.','invoices':[]});
+    });
+    addTearDown(client.close);
+    await tester.pumpWidget(MaterialApp(home:Scaffold(body:ManagerChatbot(api:StaffApi(client:client)..token='manager-token'))));
+    await tester.enterText(find.byType(TextField),'Doanh thu hôm nay');
+    await tester.tap(find.byIcon(Icons.send));
+    await tester.pumpAndSettle();
+    expect(find.text('Doanh thu hôm nay: 1.000.000đ qua 4 hóa đơn.'),findsOneWidget);
+  });
+
   testWidgets('Truy cập nhanh mở Giảm giá và khuyến mãi', (tester) async {
     var promotionLoads = 0;
     final client = MockClient((req) async {

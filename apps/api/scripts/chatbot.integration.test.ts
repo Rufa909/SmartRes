@@ -153,6 +153,7 @@ test("Chatbot uses menu prices and suppresses unverified cards before the AI cal
     assert.match((await ask("Cá kho món thêm bao nhiêu?")).reply, /Cơm: \+12\.000đ/);
     assert.deepEqual(ids(await ask("Cá kho giá bao nhiêu?", [42])), []);
     assert.match((await ask("Xem đơn của tôi")).reply, /Đơn của tôi/);
+    assert.match((await ask("Thời gian ra món khoảng bao lâu?")).reply,/theo dõi trạng thái từng món/);
     assert.match(answerOrderingQuestion("Xem đơn của bàn ở đâu?", "staff")?.reply ?? "", /Sơ đồ bàn/);
     assert.equal(aiCalls, 0);
   });

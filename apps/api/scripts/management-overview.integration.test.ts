@@ -8,11 +8,14 @@ import {createStaffApp} from '../src/staff-app.js';
 import {createToken,hashPassword,type Role} from '../src/auth.js';
 import {ensureInvoiceStorage} from '../src/invoice-storage.js';
 import {overviewPeriod} from '../src/management-overview.js';
+import {managerChatPeriod} from '../src/management-chatbot.js';
 import dotenv from 'dotenv';
 dotenv.config({path:new URL('../../../.env.mysql.local',import.meta.url),quiet:true});
 dotenv.config({path:new URL('../../../.env',import.meta.url),quiet:true});
 
 test('Khoảng ngày theo giờ Việt Nam và kiểm tra ngày nhuận/khoảng tối đa',()=>{
+  assert.deepEqual(managerChatPeriod('Doanh thu hôm nay',Date.parse('2026-12-05T17:30:00Z')),{from:'2026-12-06',to:'2026-12-06'});
+  assert.deepEqual(managerChatPeriod('Doanh thu hôm qua',Date.parse('2026-12-05T17:30:00Z')),{from:'2026-12-05',to:'2026-12-05'});
   assert.deepEqual(overviewPeriod({from:'2026-10-31',to:'2026-10-31'}),{
     from:'2026-10-31',to:'2026-10-31',start:Date.parse('2026-10-30T17:00:00Z')/1000,end:Date.parse('2026-10-31T17:00:00Z')/1000,days:1,
   });
@@ -54,7 +57,7 @@ test('Tổng quan: doanh thu sau giảm giá, không đếm trùng, biên ngày,
     await receipt('2026-10-31T16:59:59Z',50000,0,'bank_transfer',[line(1,'Cơm lịch sử',1,50000)]);
     await receipt('2026-10-31T17:00:00Z',20000,0,'card',[line(2,'Trà',2,10000)]);
     await receipt('2026-11-02T16:59:59Z',0,30000,'cash',[line(3,'Món tặng',1,30000)]);
-    await receipt('2026-11-02T17:00:00Z',777777,0,'cash',[]); // Không lẫn sang 03/11.
+    await receipt('2026-11-02T17:00:00Z',24000,0,'cash',[line(4,'Bánh mì',2,12000)]); // Không lẫn sang 03/11.
     await db.query(`INSERT INTO orders(id,order_code,request_id,request_hash,table_id,total_amount,status,payment_status) VALUES
       (1,'UNPAID-1','UNPAID-1',REPEAT('0',64),2,77777,'new','unpaid'),
       (2,'UNPAID-2','UNPAID-2',REPEAT('0',64),3,22223,'new','unpaid'),
@@ -67,8 +70,29 @@ test('Tổng quan: doanh thu sau giảm giá, không đếm trùng, biên ngày,
     const root=`http://127.0.0.1:${(server.address() as {port:number}).port}/api/staff/management/overview`;
     const token=(role:Role)=>createToken({id:1,username:role,displayName:role,role});
     const get=(query:string,role:Role='manager')=>fetch(root+query,{headers:{Authorization:`Bearer ${token(role)}`}});
+    const managerChat=`http://127.0.0.1:${(server.address() as {port:number}).port}/api/staff/manager-chatbot/message`;
+    const ask=(message:string,role:Role='manager')=>fetch(managerChat,{method:'POST',headers:{Authorization:`Bearer ${token(role)}`,'Content-Type':'application/json'},body:JSON.stringify({message})});
+    const staffChat=`http://127.0.0.1:${(server.address() as {port:number}).port}/api/staff/chatbot/message`;
+    const askStaff=(message:string)=>fetch(staffChat,{method:'POST',headers:{Authorization:`Bearer ${token('manager')}`,'Content-Type':'application/json'},body:JSON.stringify({message})});
     assert.equal((await fetch(root)).status,401);
     for(const role of ['staff','kitchen','cashier'] as Role[])assert.equal((await get('',role)).status,403);
+    assert.equal((await ask('doanh thu hôm nay','staff')).status,403);
+    assert.equal((await ask('doanh thu hôm nay')).status,200);
+    const chatRevenue=await (await ask('doanh thu từ 2026-10-31 đến 2026-11-02')).json();
+    assert.match(chatRevenue.reply,/160\.000đ qua 4 hóa đơn/);
+    const chatInvoice=await (await ask('tra cứu hóa đơn REPORT-3')).json();
+    assert.match(chatInvoice.reply,/REPORT-3 · bàn A01 · 90\.000đ/);
+    const invoiceContents=await (await ask('hóa đơn bàn A01 gần nhất có gì')).json();
+    assert.match(invoiceContents.reply,/Hóa đơn REPORT-7 · bàn A01 · 24\.000đ/);
+    assert.match(invoiceContents.reply,/Bánh mì · 2 × 12\.000đ/);
+    const tableSummary=await (await askStaff('Quán có bao nhiêu bàn đang phục vụ?')).json();
+    assert.match(tableSummary.reply,/1 bàn đang phục vụ \(A02\)/);
+    const emptyTables=await (await askStaff('Thông tin các bàn trống')).json();
+    assert.match(emptyTables.reply,/Hiện có 1 bàn trống: A01/);
+    const tableDetail=await (await fetch(staffChat,{method:'POST',headers:{Authorization:`Bearer ${token('manager')}`,'Content-Type':'application/json'},body:JSON.stringify({message:'Thông tin bàn A02',tableCode:'A02'})})).json();
+    assert.match(tableDetail.reply,/Bàn A02 · Test · đang phục vụ/);
+    const unavailable=await (await ask('các món đang hết')).json();
+    assert.match(unavailable.reply,/Hiện có 1 món đang hết: Trà \(Test\)/);
     for(const query of ['?from=2026-02-30&to=2026-03-01','?from=2026-11-01&to=2026-10-01','?from=2025-01-01&to=2026-12-31','?from[]=2026-10-31'])assert.equal((await get(query)).status,400);
     const response=await get('?from=2026-10-31&to=2026-11-02');
     assert.equal(response.status,200);assert.equal(response.headers.get('cache-control'),'no-store');

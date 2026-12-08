@@ -14,6 +14,7 @@ import 'restaurant_theme.dart';
 import 'personnel_management_page.dart';
 import 'item_timing_page.dart';
 import 'discount_promotion_hub.dart';
+import 'manager_chatbot.dart';
 
 String _money(num value) =>
     '${value.round().toString().replaceAllMapped(RegExp(r'(\d)(?=(\d{3})+$)'), (m) => '${m[1]}.')} đ';
@@ -197,6 +198,15 @@ class _ManagerPageState extends State<ManagerPage> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Trợ lý quản lý',
+            onPressed: () => showModalBottomSheet<void>(
+              context: context,
+              isScrollControlled: true,
+              builder: (_) => ManagerChatbot(api: widget.api),
+            ),
+            icon: const Icon(Icons.chat_bubble_outline),
+          ),
           IconButton(
             tooltip: 'Cập nhật tổng quan',
             onPressed: refreshing ? null : load,

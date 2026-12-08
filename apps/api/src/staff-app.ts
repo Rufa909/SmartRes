@@ -18,6 +18,7 @@ import {PromotionError,promotionInput,readPromotions,readPromotion,savePromotion
 import {DiscountCodeError,discountCodeInput,discountCodeText,readDiscountCodes,saveDiscountCode,toggleDiscountCode,findDiscountCode,validateDiscountCode} from './discount-codes.js';
 import {UserManagementError,createUserInput,updateUserInput,resetPasswordInput,deleteUserInput,readEmployees,createEmployee,updateEmployee,resetEmployeePassword,deleteEmployee} from './user-management.js';
 import {createChatbotRouter} from './routes/chatbot.routes.js';
+import {answerManagerQuestion} from './management-chatbot.js';
 import {MenuRepository} from './repositories/menu.repository.js';
 import {env} from './config/env.js';
 import { finishDiningSession, hasUnservedPrepaidItems, InvoicePaymentError, lockPaymentTable, paidByCustomerSepay, readLockedPaymentInvoice, settleInvoice, validatePaymentInvoice } from './invoice-payment.js';
@@ -58,7 +59,43 @@ export function createStaffApp(db: Pool, sepay = sepayConfig(env.SEPAY_WEBHOOK_S
     const user = {id:Number(rows[0].id),username:rows[0].username,displayName:rows[0].displayName,role:rows[0].role as Role,sessionVersion:Number(rows[0].sessionVersion)};
     res.json({token:createToken(user),user});
   }));
-  app.use('/api/staff/chatbot', requireRole('staff','manager'), createChatbotRouter(new MenuRepository(db),env.AI_SERVICE_URL,'staff'));
+  app.use('/api/staff/chatbot', requireRole('staff','manager'), createChatbotRouter(new MenuRepository(db),env.AI_SERVICE_URL,'staff',async(tableId,message,tableCode)=>{
+    const text=message.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').toLowerCase();
+    const explicitCode=tableCode??message.match(/\b(?:ban|table)\s*([a-z]\d{2,3})\b/i)?.[1];
+    const asksAllTables=/\b(quan|nha hang|toan bo)\b/.test(text)&&/\b(?:ban|cho ngoi)\b/.test(text);
+    const asksTableCounts=/\b(?:bao nhieu|co may|tong so|liet ke|ban nao|tinh hinh|thong tin|danh sach|cac ban)\b/.test(text)&&/\b(?:ban|cho ngoi)\b/.test(text);
+    const asksEmptyTables=/\b(?:ban trong|cac ban trong|con trong|chua co khach)\b/.test(text);
+    const asksSpecificTable=/\b(?:thong tin (?:cua )?ban|tinh trang ban|ban nay|ban [a-z]\d{2,3}|mon (?:dang goi|cua ban)|don ban nay)\b/.test(text);
+    if((asksAllTables||(asksTableCounts&&!tableId))&&!explicitCode) {
+      const [rows]=await db.query<RowDataPacket[]>(`SELECT code,area,seats,guests,status FROM restaurant_tables WHERE status<>'disabled' ORDER BY code`);
+      const dining=rows.filter(row=>row.status==='dining');
+      const available=rows.filter(row=>row.status==='available');
+      const waiting=rows.filter(row=>row.status==='waiting_payment');
+      const names=(list:RowDataPacket[])=>list.map(row=>String(row.code)).join(', ')||'không có';
+      if(asksEmptyTables) {
+        const details=available.map(row=>`${row.code} · ${row.area} · ${row.seats} chỗ`).join('; ');
+        return {reply:available.length?`Hiện có ${available.length} bàn trống: ${details}.`:'Hiện không có bàn trống.',suggestions:[]};
+      }
+      return {reply:`Quán hiện có ${rows.length} bàn hoạt động: ${dining.length} bàn đang phục vụ (${names(dining)}), ${available.length} bàn trống (${names(available)}), ${waiting.length} bàn chờ thanh toán (${names(waiting)}).`,suggestions:[]};
+    }
+    if(!asksSpecificTable&&!explicitCode)return;
+    let tables:RowDataPacket[];
+    if(tableId) [tables]=await db.query<RowDataPacket[]>('SELECT id,code,area,seats,guests,status FROM restaurant_tables WHERE id=?',[tableId]);
+    else if(explicitCode) [tables]=await db.query<RowDataPacket[]>('SELECT id,code,area,seats,guests,status FROM restaurant_tables WHERE code=?',[explicitCode]);
+    else return;
+    if(!tables.length)return {reply:'Không tìm thấy bàn này. Hãy kiểm tra lại mã bàn nhé.',suggestions:[]};
+    const table=tables[0];
+    if(!asksSpecificTable)return;
+    const [items]=await db.query<RowDataPacket[]>(`SELECT i.item_name AS name,i.quantity,i.status FROM order_items i JOIN orders o ON o.id=i.order_id
+      WHERE o.table_id=? AND o.payment_status='unpaid' AND o.status<>'cancelled' ORDER BY o.id,i.id LIMIT 30`,[table.id]);
+    const status=({available:'đang trống',dining:'đang phục vụ',waiting_payment:'đang chờ thanh toán',disabled:'đang khóa'} as Record<string,string>)[String(table.status)]??String(table.status);
+    const dishSummary=items.length?items.map(item=>`${item.quantity} × ${item.name} (${item.status})`).join(', '):'chưa có món chưa thanh toán';
+    return {reply:`Bàn ${table.code} · ${table.area} · ${status} · ${table.guests}/${table.seats} khách. Món hiện tại: ${dishSummary}.`,suggestions:[]};
+  }));
+  app.post('/api/staff/manager-chatbot/message',requireRole('manager'),route(async(req,res)=>{
+    const input=z.object({message:z.string().trim().min(1).max(400)}).strict().parse(req.body);
+    res.set('Cache-Control','no-store').json(await answerManagerQuestion(db,input.message));
+  }));
   app.get(['/api/staff/management/discounts','/api/v1/manager/discounts'],requireRole('manager'),route(async (_req,res)=>{
     res.set('Cache-Control','no-store').json(await readDiscountCodes(db));
   }));

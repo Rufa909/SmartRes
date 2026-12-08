@@ -109,13 +109,19 @@ class StaffApi {
     String message,
     List<int> cartItemIds, {
     int? partySize,
+    int? tableId,
+    String? tableCode,
     Map<String, dynamic>? context,
   }) => request('chatbot/message', {
     'message': message,
     'cartItemIds': cartItemIds,
     'partySize': ?partySize,
+    'tableId': ?tableId,
+    'tableCode': ?tableCode,
     'context': ?context,
   }, const Duration(seconds: 50));
+  Future<Map<String, dynamic>> managerChatbot(String message) =>
+      request('manager-chatbot/message', {'message': message});
   Future<void> acknowledgeServiceRequest(int id) async {
     await request('support-requests/$id/acknowledge', const {});
   }

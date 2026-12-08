@@ -1,0 +1,36 @@
+npm notice run dev:all
+npm notice run node scripts/dev-all.mjs
+npm notice run dev:customer
+npm notice run node scripts/dev-customer.mjs
+npm notice run @smartres/api@0.1.0 dev:staff
+npm notice run tsx watch src/staff-server.ts
+npm notice run generate:qr
+npm notice run npm --workspace apps/api run qr:tables
+npm notice run @smartres/api@0.1.0 qr:tables
+npm notice run node scripts/generate-table-qrs.mjs
+npm notice run dev:customer-api
+npm notice run npm --workspace apps/api run dev:customer
+npm notice run dev:web
+npm notice run npm --workspace apps/web run dev
+npm notice run @smartres/api@0.1.0 dev:customer
+npm notice run tsx watch src/server.ts
+npm notice run @smartres/web@0.1.0 dev
+npm notice run node ../../scripts/customer-web.mjs
+ ⚠ Cross origin request detected from 192.168.1.184 to /_next/* resource. In a future major version of Next.js, you will need to explicitly configure "allowedDevOrigins" in next.config to allow this.
+Read more: https://nextjs.org/docs/app/api-reference/config/next-config-js/allowedDevOrigins
+npm error Lifecycle script `dev:customer` failed with error:
+npm error code 1073807364
+npm error path A:\DoAn\SmartRes\apps\api
+npm error workspace @smartres/api@0.1.0
+npm error location A:\DoAn\SmartRes\apps\api
+npm error command failed
+npm error command C:\WINDOWS\system32\cmd.exe /d /s /c tsx watch src/server.ts
+npm error Lifecycle script `dev` failed with error:
+npm error code 1073807364
+npm error path A:\DoAn\SmartRes\apps\web
+npm error workspace @smartres/web@0.1.0
+npm error location A:\DoAn\SmartRes\apps\web
+npm error command failed
+npm error command C:\WINDOWS\system32\cmd.exe /d /s /c node ../../scripts/customer-web.mjs
+Một dịch vụ đã dừng (mã 1073807364).
+Customer API + Web + QR đã dừng (mã 0); đang dừng các dịch vụ còn lại.

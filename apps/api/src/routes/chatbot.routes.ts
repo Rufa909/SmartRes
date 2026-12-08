@@ -5,6 +5,8 @@ import { answerFromMenu, answerItemPrice, answerOrderingQuestion, answerSpiceQue
 
 const messageSchema = z.object({
   message: z.string().trim().min(1).max(400),
+  tableId: z.number().int().positive().optional(),
+  tableCode: z.string().trim().min(1).max(16).optional(),
   cartItemIds: z.array(z.number().int().positive()).max(50).default([]),
   partySize: z.number().int().min(1).max(99).optional(),
   context: z.object({
@@ -17,12 +19,17 @@ export function createChatbotRouter(
   menuRepository: Pick<MenuRepository, "findAvailableMenu">,
   aiServiceUrl: string,
   audience: "customer" | "staff" = "customer",
+  answerStaffTable?: (tableId:number,message:string,tableCode?:string)=>Promise<ChatReply|undefined>,
 ) {
   const router = Router();
   let aiUnavailableUntil = 0;
   router.post("/message", async (req, res, next) => {
     try {
       const input = messageSchema.parse(req.body);
+      if(audience==='staff' && answerStaffTable) {
+        const tableAnswer=await answerStaffTable(input.tableId ?? 0,input.message,input.tableCode);
+        if(tableAnswer) { res.json({...tableAnswer,provider:'rule-based'}); return; }
+      }
       const isFollowUp = asksForOtherSuggestions(input.message);
       const previous = isFollowUp ? input.context : undefined;
       if (isFollowUp && !previous) {

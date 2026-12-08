@@ -10,6 +10,7 @@ Chatbot đưa thẻ món đang bán kèm giá và nút **Thêm vào giỏ**. Nú
 
 - `POST /api/chatbot/message`
 - `POST /api/staff/chatbot/message` dành cho nhân viên và quản lý đã đăng nhập; ứng dụng Flutter mở **Trợ lý chọn món** trong màn gọi món của bàn.
+- `POST /api/staff/manager-chatbot/message` dành riêng cho tài khoản quản lý để hỏi doanh thu hoặc tra hóa đơn; chỉ role `manager` được truy cập.
 - Body: `{ "message": "Gợi ý đồ uống", "cartItemIds": [1] }`
 - API lấy thực đơn đang bật bán từ MySQL mỗi lần hỏi, không tin giá/tên do trình duyệt gửi lên.
 - Tối đa 400 ký tự mỗi câu hỏi; phản hồi chỉ chứa món còn bán và bỏ qua món đã có trong giỏ.
@@ -18,6 +19,9 @@ Chatbot đưa thẻ món đang bán kèm giá và nút **Thêm vào giỏ**. Nú
 - Khi thiếu API key, AI Service tắt hoặc gọi Gemini lỗi, API dùng luật cục bộ. Luồng dự phòng không gợi ý món theo ngân sách khi chưa kiểm tra được điều kiện. Phản hồi API có `provider` là `gemini` hoặc `rule-based`.
 - Với các câu cần Gemini, AI Service tạo embedding đa ngôn ngữ bằng `paraphrase-multilingual-MiniLM-L12-v2`, lưu/cập nhật vector món trong Qdrant rồi lấy tối đa 8 món gần nghĩa làm context (RAG). Menu hiện hành vẫn được lấy từ MySQL qua Customer API; nội dung món thay đổi thì embedding được cập nhật theo.
 - Gemini vẫn là model sinh câu trả lời. Không cần tải Qwen hoặc cài `llama.cpp`. Prompt nhận diện đang hỗ trợ khách hay nhân viên; trợ lý nhân viên có hướng dẫn riêng cho thao tác gọi món và theo dõi bàn. Các câu giá, độ cay và một số điều kiện an toàn vẫn được xử lý bằng luật phía API trước khi gọi Gemini.
+- Chatbot nhân viên mở trực tiếp từ icon nổi trên sơ đồ bàn. Có thể hỏi số bàn đang phục vụ, bàn trống/chờ thanh toán, thông tin bàn cụ thể và món đang gọi. Gợi ý món theo yêu cầu; sau đó nhân viên có thể nhắn `Đặt món vừa gợi ý cho bàn A01` để gửi đơn đúng bàn. API kiểm tra bàn còn đang phục vụ và món vẫn còn bán trước khi lưu.
+- Trợ lý quản lý nằm ở biểu tượng chat trên Tổng quan, hỗ trợ doanh thu hôm nay, hôm qua, tuần/tháng này, khoảng ngày `YYYY-MM-DD`, hóa đơn theo mã/bàn, xem món trong hóa đơn gần nhất (ví dụ `hóa đơn bàn A01 gần nhất có gì`), 10 hóa đơn gần nhất và danh sách món đang hết. Kết quả dùng dữ liệu MySQL và giới hạn theo quyền quản lý.
+- Khách có thể hỏi cách gọi món, thanh toán, theo dõi đơn và thời gian ra món. Thời gian phục vụ thay đổi theo món và hàng đợi nên chatbot hướng khách xem trạng thái trong **Đơn của tôi**, không tự hứa một thời điểm chính xác.
 - Không gửi tên khách, mã bàn, token phiên hoặc nội dung đơn đến Gemini dưới dạng trường riêng. Prompt chứa nguyên văn câu hỏi, số người nếu có, ID món trong giỏ và thông tin món đang bán (ID, tên, mô tả, danh mục, giá cơ bản). Giá cơ bản chưa gồm chênh lệch khẩu phần hoặc món thêm.
 
 ## Bật Gemini free tier để demo

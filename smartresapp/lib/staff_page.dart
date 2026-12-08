@@ -396,8 +396,42 @@ class _StaffPageState extends State<StaffPage> {
           ),
         ],
       ),
+      floatingActionButton: Tooltip(
+        message: 'Mở trợ lý chatbot',
+        child: Material(
+          color: brandBlue,
+          elevation: 10,
+          shape: const CircleBorder(
+            side: BorderSide(color: Colors.white, width: 4),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            customBorder: const CircleBorder(),
+            onTap: initialLoading ? null : openStaffChatbot,
+            child: const SizedBox(
+              width: 48,
+              height: 48,
+              child: Icon(
+                Icons.chat_bubble_outline,
+                size: 20,
+                color: Colors.white,
+              ),
+            ),
+          ),
+        ),
+      ),
     ),
   );
+
+  Future<void> openStaffChatbot() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: false,
+      builder: (_) => StaffMenuChatbot(api: api, tables: tables, menu: menu),
+    );
+  }
+
   Widget tableView() => RefreshIndicator(
     onRefresh: refresh,
     child: ListView(
@@ -1279,11 +1313,13 @@ class OrderSheet extends StatefulWidget {
   final Map<String, dynamic> table;
   final List<Map<String, dynamic>> menu;
   final StaffApi api;
+  final bool autoOpenChatbot;
   const OrderSheet({
     super.key,
     required this.table,
     required this.menu,
     required this.api,
+    this.autoOpenChatbot = false,
   });
   @override
   State<OrderSheet> createState() => _OrderSheetState();
@@ -1293,6 +1329,16 @@ class _OrderSheetState extends State<OrderSheet> {
   final Map<int, int> cart = {};
   bool sending = false;
   String? error, requestId;
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoOpenChatbot) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) openChatbot();
+      });
+    }
+  }
+
   num get total => widget.menu.fold<num>(
     0,
     (v, m) => v + (m['price'] as num) * (cart[m['id']] ?? 0),

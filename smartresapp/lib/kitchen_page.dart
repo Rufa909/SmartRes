@@ -253,7 +253,7 @@ class _KitchenPageState extends State<KitchenPage> {
                             width: 170,
                             child: DropdownButtonFormField<String>(
                               isExpanded: true,
-                              value: tableFilter ?? '',
+                              initialValue: tableFilter ?? '',
                               decoration: const InputDecoration(
                                 isDense: true,
                                 prefixIcon: Icon(
